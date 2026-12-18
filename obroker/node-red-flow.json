@@ -1,0 +1,226 @@
+[
+    {
+        "id": "217eb78dc1370452",
+        "type": "tab",
+        "label": "Tomte Wichtel AI",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "tomte_in",
+        "type": "http in",
+        "z": "217eb78dc1370452",
+        "name": "ESP32 Audio Eingang",
+        "url": "/talk",
+        "method": "post",
+        "upload": true,
+        "swaggerDoc": "",
+        "x": 1120,
+        "y": 560,
+        "wires": [
+            [
+                "tomte_get_key"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_get_key",
+        "type": "ioBroker get",
+        "z": "217eb78dc1370452",
+        "name": "🔑 Groq Key holen",
+        "topic": "0_userdata.0.Tomte.Groq_Key",
+        "attrname": "groq_key",
+        "payloadType": "value",
+        "x": 1350,
+        "y": 560,
+        "wires": [
+            [
+                "tomte_get_char"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_get_char",
+        "type": "ioBroker get",
+        "z": "217eb78dc1370452",
+        "name": "🧙 Tomte Charakter holen",
+        "topic": "0_userdata.0.Tomte.Charakter",
+        "attrname": "wichtel_prompt",
+        "payloadType": "value",
+        "x": 1590,
+        "y": 560,
+        "wires": [
+            [
+                "tomte_get_task"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_get_task",
+        "type": "ioBroker get",
+        "z": "217eb78dc1370452",
+        "name": "📋 Tagesauftrag holen",
+        "topic": "0_userdata.0.Tomte.Auftrag",
+        "attrname": "auftrag",
+        "payloadType": "value",
+        "x": 1830,
+        "y": 560,
+        "wires": [
+            [
+                "tomte_prep_stt"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_prep_stt",
+        "type": "function",
+        "z": "217eb78dc1370452",
+        "name": "1. Audio für Groq vorbereiten",
+        "func": "const file = msg.req.files[0];\n\nmsg.headers = {\n    'Authorization': 'Bearer ' + (msg.groq_key || '').trim(),\n    'Content-Type': 'multipart/form-data'\n};\nmsg.payload = {\n    file: {\n        value: file.buffer,\n        options: {\n            filename: 'voice.wav',\n            contentType: 'audio/wav'\n        }\n    },\n    model: 'whisper-large-v3-turbo',\n    language: 'de'\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 1160,
+        "y": 660,
+        "wires": [
+            [
+                "tomte_http_stt"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_http_stt",
+        "type": "http request",
+        "z": "217eb78dc1370452",
+        "name": "Groq Spracherkennung",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "https://groq.com",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1430,
+        "y": 660,
+        "wires": [
+            [
+                "tomte_prep_llm"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_prep_llm",
+        "type": "function",
+        "z": "217eb78dc1370452",
+        "name": "2. Tomte-Prompt bauen",
+        "func": "const userText = (msg.payload && msg.payload.text) ? msg.payload.text : 'Hallo Tomte!';\nmsg.lastUserText = userText;\n\nconst fallbackPrompt = 'Du bist Tomte, ein kleiner, freundlicher und etwas tollpatschiger Weihnachtswichtel. Du wohnst hinter einer winzigen Tür im Kinderzimmer bei Abby (9 Jahre, liebt Pferde). Antworte immer fröhlich und kindgerecht in kurzen Hauptsätzen.';\nlet rawCharakter = (msg.wichtel_prompt && msg.wichtel_prompt.trim().length > 0) ? msg.wichtel_prompt : fallbackPrompt;\n\n// Kommentare (/* ... */ und // ...) entfernen\nconst grundCharakter = rawCharakter\n    .replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')\n    .replace(/^\\s*\\/\\/.*$/gm, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n\nconst tagesAuftrag = (msg.auftrag && msg.auftrag.trim().length > 0) ? ' WICHTIGER AKTUELLER AUFTRAG: ' + msg.auftrag.trim() : '';\n\n// Gesprächsverlauf aus dem Speicher holen (max. letzte 6 Einträge)\nlet history = flow.get('tomte_history') || [];\n\nlet messages = [\n    { role: 'system', content: grundCharakter + tagesAuftrag }\n];\nmessages = messages.concat(history);\nmessages.push({ role: 'user', content: userText });\n\ndelete msg.statusCode;\ndelete msg.responseUrl;\n\nmsg.headers = {\n    'Authorization': 'Bearer ' + (msg.groq_key || '').trim(),\n    'Content-Type': 'application/json'\n};\nmsg.payload = {\n    model: 'openai/gpt-oss-120b',\n    messages: messages\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 1150,
+        "y": 760,
+        "wires": [
+            [
+                "tomte_http_llm"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_http_llm",
+        "type": "http request",
+        "z": "217eb78dc1370452",
+        "name": "Groq Tomte-Gehirn",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "https://groq.com",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1420,
+        "y": 760,
+        "wires": [
+            [
+                "tomte_prep_tts"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_prep_tts",
+        "type": "function",
+        "z": "217eb78dc1370452",
+        "name": "3. Text säubern & SmartHome",
+        "func": "if (!msg.payload || !msg.payload.choices) {\n    return [null, null, null, null];\n}\nlet reply = msg.payload.choices[0].message.content;\n\nlet lightAction = null;\nlet blindAction = null;\nlet musicAction = null;\n\n// 1. Licht-Befehle prüfen\nif (reply.includes('[LICHT_AN]')) { lightAction = true; reply = reply.replace(/\\[LICHT_AN\\]/g, ''); }\nif (reply.includes('[LICHT_AUS]')) { lightAction = false; reply = reply.replace(/\\[LICHT_AUS\\]/g, ''); }\n\n// 2. Rollladen-Befehle prüfen (Prozentwerte 100 / 0)\nif (reply.includes('[ROLLO_HOCH]')) { blindAction = 100; reply = reply.replace(/\\[ROLLO_HOCH\\]/g, ''); }\nif (reply.includes('[ROLLO_RUNTER]')) { blindAction = 0; reply = reply.replace(/\\[ROLLO_RUNTER\\]/g, ''); }\n\n// 3. Musik/Hörspiel-Befehle prüfen\nif (reply.includes('[MUSIK_AN]')) { musicAction = true; reply = reply.replace(/\\[MUSIK_AN\\]/g, ''); }\nif (reply.includes('[MUSIK_AUS]')) { musicAction = false; reply = reply.replace(/\\[MUSIK_AUS\\]/g, ''); }\n\nreply = reply.replace(/[^\\wäöüÄÖÜß .,!?-]/g, ' ').replace(/\\s+/g, ' ').trim();\n\n// Gesprächsverlauf speichern (letzte 6 Nachrichten behalten)\nlet history = flow.get('tomte_history') || [];\nhistory.push({ role: 'user', content: msg.lastUserText });\nhistory.push({ role: 'assistant', content: reply });\nif (history.length > 6) {\n    history = history.slice(history.length - 6);\n}\nflow.set('tomte_history', history);\n\nreturn [\n    { payload: reply },\n    (lightAction !== null) ? { payload: lightAction } : null,\n    (blindAction !== null) ? { payload: blindAction } : null,\n    (musicAction !== null) ? { payload: musicAction } : null\n];",
+        "outputs": 4,
+        "x": 1170,
+        "y": 860,
+        "wires": [
+            [
+                "tomte_exec_tts"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "tomte_exec_tts",
+        "type": "exec",
+        "z": "217eb78dc1370452",
+        "command": "/usr/local/bin/edge-tts --voice de-DE-AmalaNeural --pitch=+25Hz --text \"",
+        "addpay": "payload",
+        "append": "\" --write-media /tmp/wichtel.mp3 && ffmpeg -y -i /tmp/wichtel.mp3 -af \"volume=0.3\" -ar 24000 -ac 1 -sample_fmt s16 /tmp/wichtel.wav",
+        "useSpawn": "false",
+        "timer": "",
+        "winHide": false,
+        "oldrc": false,
+        "name": "4. Tomte-Stimme erzeugen (WAV)",
+        "x": 1480,
+        "y": 840,
+        "wires": [
+            [
+                "tomte_read_wav"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "tomte_read_wav",
+        "type": "file in",
+        "z": "217eb78dc1370452",
+        "name": "WAV laden",
+        "filename": "/tmp/wichtel.wav",
+        "filenameType": "str",
+        "format": "",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 1130,
+        "y": 960,
+        "wires": [
+            [
+                "tomte_send_esp"
+            ]
+        ]
+    },
+    {
+        "id": "tomte_send_esp",
+        "type": "http response",
+        "z": "217eb78dc1370452",
+        "name": "Zurück an ESP32",
+        "statusCode": "200",
+        "headers": {
+            "Content-Type": "audio/wav"
+        },
+        "x": 1400,
+        "y": 960,
+        "wires": []
+    }
+]
