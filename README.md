@@ -3,7 +3,7 @@
 **Ein lebendiger Weihnachtswichtel für das Kinderzimmer – mit flackerndem Lagerfeuer, verschneitem Sprossenfenster, geheimer Wichtelpost und echter Smart-Home-Magie!**
 
 Hinter einer kleinen Wichteltür wohnt **Tomte** auf Basis eines **ESP32-S3** und **ioBroker / Node-RED**. Drückt man auf das transparente Lagerfeuer, hört Tomte zu, merkt sich das Gespräch, antwortet mit kindgerechter Stimme und kann auf Wunsch sogar Rollläden, Lichter oder Hörspiele im Kinderzimmer „verzaubern“.
-
+ <img src="media/PXL_20261219_065657787.jpg" width="560" alt="Testaufbau"> 
 ---
 
 ## ✨ Was Tomte alles kann
