@@ -14,7 +14,7 @@ Hinter einer kleinen Wichteltür wohnt **Tomte** auf Basis eines **ESP32-S3** un
 
 | Tomte im Sprossenfenster | Tomte im Schlafmodus (`zZz`) |
 | :---: | :---: |
-| <img src="media/watching.gif" width="240" alt="Tomte wach"> | <img src="media/sleeping.gif" width="240" alt="Tomte schläft"> |
+| <img src="media/watching.gif" height="240" alt="Tomte wach"> | <img src="media/sleeping.gif" height="240" alt="Tomte schläft"> |
 
 
 * 📬 **Wichtel-Briefkasten mit Termin-Alarm (2x WS2812B):** Über einen eigenen Zeitplan im ioBroker läutet Tomte per MP3-Glocke (bis zu 5-mal alle 2 Minuten) und lässt den Briefkasten regenbogenfarben pulsieren – bis die Briefkasten-Taste gedrückt wird und er seine Nachricht vorliest.
