@@ -1,48 +1,52 @@
-# 🎅 Tomte – KI-Weihnachtswichtel (ESP32-S3 & ioBroker)
-
-Interaktiver Weihnachtswichtel im 3D-Druck-Gehäuse mit Lagerfeuer-Sprechtaste, OLED-Sprossenfenster und Briefkasten-Alarm.
-
-## ✨ Funktionen
-* **Sprossenfenster (OLED):** Animierte Augen, Positionswechsel, Schneeflocken und automatischer Schlafmodus nach 5 Minuten (`zZz`).
-* **Lagerfeuer-Taste (12x WS2812B):** Kaminfeuer im Ruhezustand; Drücken startet die Sprachaufnahme (Grün -> Lila -> Gold, max. 400 mA).
-* **Briefkasten-Alarm (2x WS2812B):** Zeitplan-Erinnerungen läuten per MP3-Glocke (bis zu 5x alle 2 Min.) und lassen die Briefkasten-LEDs regenbogenfarben pulsieren, bis die Briefkasten-Taste gedrückt wird.
-* **ioBroker & Node-RED:** Steuerung über `0_userdata.0.Tomte` (`Groq_Key`, `Charakter`, `Auftrag`, `Zeitplan`), Gesprächsgedächtnis und Smart-Home-Befehle.
-
-## 📂 Ordnerstruktur
-* `Arduino/Tomte_ESP32S3.ino` – Finaler ESP32-S3 Code
-* `hardware/Pinbelegung.md` & `hardware/BOM_und_Verkabelung.md` – Anschlüsse & Stückliste
-* `IO_broker/Anleitung_ioBroker.md` & `IO_broker/node-red-flow.json` – Backend-Setup & Flow
-
-## 📌 Kurz-Pinout (ESP32-S3 N16R8)
-* **Mikrofon (INMP441):** `WS` GPIO 4, `SCK` GPIO 5, `SD` GPIO 6, `L/R` GND, `VDD` 3.3V
-* **Verstärker (MAX98357A):** `LRC` GPIO 7, `BCLK` GPIO 15, `DIN` GPIO 16, `VIN` 5V
-* **OLED 0.96":** `SDA` GPIO 8, `SCL` GPIO 9, `VCC` 3.3V
-* **LEDs:** 12x Lagerfeuer an `GPIO 10`, 2x Briefkasten an `GPIO 11` (`+5V` an 5V)
-* **Taster (gegen GND):** Lagerfeuer-Taste `GPIO 12` (parallel `BOOT` `GPIO 0`), Briefkasten-Taste `GPIO 13`
 # 🎅 Tomte – Interaktiver KI-Weihnachtswichtel mit Smart-Home-Zauber
 
-**Tomte** ist ein sprechender Weihnachtswichtel auf Basis eines **ESP32-S3** und **ioBroker / Node-RED**. Hinter einem kleinen OLED-Sprossenfenster schaut Tomte neugierig ins Kinderzimmer, führt kindgerechte Gespräche mit Gedächtnis und kann sogar Smart-Home-Geräte (wie den Rollladen) „verzaubern“.
+**Ein lebendiger Weihnachtswichtel für das Kinderzimmer – mit flackerndem Lagerfeuer, verschneitem Sprossenfenster, geheimer Wichtelpost und echter Smart-Home-Magie!**
 
-## ✨ Funktionen
-* **Animiertes Sprossenfenster (OLED):** Tomte blinzelt, wechselt die Fensterplätze, während draußen Schneeflocken vorbeirieseln.
-* **Schlafmodus (`zZz`):** Per Taster oder automatisch nach 5 Minuten Inaktivität schläft Tomte ein (10 Sek. Schnarch-Animation, danach Display & LEDs komplett aus).
-* **12x NeoPixel-Ambiente:** Sanftes Kaminfeuer-Glimmen im Ruhezustand, grünes Leuchten beim Zuhören, lila beim Nachdenken und weiches Pulsieren beim Sprechen (strombegrenzt auf 350 mA).
-* **ioBroker-Steuerung:** API-Key, Wichtel-Charakter (inkl. `//`-Kommentaren) und tägliche Aufträge (z. B. Zähneputzen) werden bequem über Datenpunkte unter `0_userdata.0.Tomte` gepflegt.
-* **Gesprächsgedächtnis & Smart-Home:** Merkt sich die letzten 6 Nachrichten und steuert per geheimem Zauberwort (`[ROLLO_HOCH]`, `[LICHT_AN]`, etc.) ioBroker-Geräte.
+Hinter einer kleinen Wichteltür wohnt **Tomte** auf Basis eines **ESP32-S3** und **ioBroker / Node-RED**. Drückt man auf das transparente Lagerfeuer, hört Tomte zu, merkt sich das Gespräch, antwortet mit kindgerechter Stimme und kann auf Wunsch sogar Rollläden, Lichter oder Hörspiele im Kinderzimmer „verzaubern“.
 
-## 📂 Repository-Struktur
-* `hardware/BOM_und_Verkabelung.md` – Stückliste, Lötbrücken & LiPo-Schaltplan
-* `firmware/Tomte_ESP32S3.ino` – Arduino-Sketch für den ESP32-S3
-* `iobroker/Anleitung_ioBroker.md` – Komplette Schritt-für-Schritt-Einrichtung
-* `iobroker/node-red-flow.json` – Fertiger Node-RED Flow inkl. SmartHome & Gedächtnis
+---
+
+## ✨ Was Tomte alles kann
+
+* 🔥 **Interaktives Lagerfeuer als Sprechtaste (12x WS2812B):** Im Ruhezustand glimmt ein gemütliches Kaminfeuer. Ein Druck auf das Lagerfeuer startet die Aufnahme – die LEDs zeigen den Status von *Zuhören* (Grün) über *Nachdenken* (Lila) bis hin zum sanften *Pulsieren beim Sprechen* (Gold, strombegrenzt auf 400 mA).
+* 🪟 **Lebendiges Sprossenfenster (0,96" OLED):** Tomte blinzelt, schaut neugierig durch verschiedene Scheiben ins Zimmer, während draußen Schneeflocken vorbeirieseln. Nach 5 Minuten Ruhe schläft er mit einer kleinen `zZz`-Animation ein, bevor Display und Feuer komplett ausgehen.
+* 📬 **Wichtel-Briefkasten mit Termin-Alarm (2x WS2812B):** Über einen eigenen Zeitplan im ioBroker läutet Tomte per MP3-Glocke (bis zu 5-mal alle 2 Minuten) und lässt den Briefkasten regenbogenfarben pulsieren – bis die Briefkasten-Taste gedrückt wird und er seine Nachricht vorliest.
+* 🪄 **Smart-Home-Zauber & Gedächtnis (ioBroker & Node-RED):** Tomte merkt sich die letzten 6 Nachrichten und schaltet per geheimem Zauberwort (`[ROLLO_HOCH]`, `[LICHT_AN]`, `[MUSIK_AN]`) Geräte im ioBroker.
+* ⚙️ **Komfortable Eltern-Steuerung:** Charakter, API-Key, spontane Tagesaufträge (z. B. *Zähneputzen* oder *Hausaufgaben*) und feste Erinnerungszeiten lassen sich jederzeit bequem unter `0_userdata.0.Tomte` anpassen – ganz ohne den ESP32 neu zu flashen.
+
+---
+
+## 📂 Aufbau des Repositorys
+
+* `Arduino/Tomte_ESP32S3.ino` – Kompletter Arduino-Sketch für das 3D-Druck-Diorama
+* `hardware/BOM_und_Verkabelung.md` – Stückliste (Sourcing), Lötbrücken-Hinweis & Schaltplan
+* `IO_broker/Anleitung_ioBroker.md` – Schritt-für-Schritt-Einrichtung für Raspberry Pi, ioBroker & Node-RED
+* `IO_broker/node-red-flow.json` – Fertiger Node-RED-Flow inkl. Sprachverarbeitung, Smart-Home & Zeitplan-Wecker
+* `Feature_Aufgabensteuerung.md` – Tipps für den Alltag & automatisches Zurücksetzen von Aufgaben
+* `optionale_Features.md` – Charakter-Vorlage & alternative Auslöser (Ultraschall, Spracherkennung, Touch)
+
+---
 
 ## 📌 Pin-Belegung (ESP32-S3 N16R8)
 
-| Bauteil | Pin am Bauteil | ESP32-S3 Pin | Hinweis |
+| Bauteil | Pin am Bauteil | ESP32-S3 Pin | Funktion / Hinweis |
 | :--- | :--- | :--- | :--- |
-| **INMP441** (Mikrofon) | `WS` / `SCK` / `SD` | `GPIO 4` / `5` / `6` | `L/R` auf `GND`, `VDD` auf `3.3V` |
-| **MAX98357A** (Verstärker) | `LRC` / `BCLK` / `DIN` | `GPIO 7` / `15` / `16` | `VIN` auf `5V` |
-| **OLED 0.96"** (I2C) | `SDA` / `SCL` | `GPIO 8` / `9` | `VCC` auf `3.3V`, Adresse `0x3C` |
-| **12x WS2812B** (NeoPixel) | `DIN` | `GPIO 10` | `+5V` auf `5V` |
-| **Tür-Taster / Reed** | Pol 1 / Pol 2 | `GPIO 12` ↔ `GND` | Parallel zum `BOOT`-Taster (`GPIO 0`) |
-| **Schlaf-/Wach-Taster** | Pol 1 / Pol 2 | `GPIO 13` ↔ `GND` | Schaltet Schlafmodus an/aus |
+| **INMP441** *(Mikrofon)* | `WS` / `SCK` / `SD` | **`GPIO 4`** / **`5`** / **`6`** | `L/R` auf `GND`, `VDD` auf `3.3V` |
+| **MAX98357A** *(Verstärker)* | `LRC` / `BCLK` / `DIN` | **`GPIO 7`** / **`15`** / **`16`** | `VIN` auf `5V` (über `IN-OUT`-Brücke) |
+| **OLED 0,96"** *(I2C)* | `SDA` / `SCL` | **`GPIO 8`** / **`9`** | `VCC` auf `3.3V`, Adresse `0x3C` |
+| **12x WS2812B** *(Lagerfeuer)* | `DIN` | **`GPIO 10`** | `+5V` auf `5V` |
+| **2x WS2812B** *(Briefkasten)* | `DIN` | **`GPIO 11`** | In Reihe geschaltet (`+5V` auf `5V`) |
+| **Lagerfeuer-Taste** *(Sprechen)* | Pol 1 / Pol 2 | **`GPIO 12`** ↔ **`GND`** | Parallel zum onboard `BOOT`-Taster (`GPIO 0`) |
+| **Briefkasten-Taste** *(Termin)* | Pol 1 / Pol 2 | **`GPIO 13`** ↔ **`GND`** | Spielt wartende Wichtelpost ab (`INPUT_PULLUP`) |
+
+---
+
+## 🚀 Schnellstart in 3 Schritten
+
+1. **Hardware verdrahten:** Alle Bauteile nach der Pin-Tabelle anschließen und auf dem ESP32-S3 das Lötpad `IN-OUT` neben der USB-Buchse brücken, damit am `5V`-Pin die Versorgungsspannung für Verstärker und LEDs anliegt.
+2. **Backend einrichten:** Auf dem Raspberry Pi `ffmpeg` und `edge-tts` installieren, die Datenpunkte unter `0_userdata.0.Tomte` anlegen und den Flow aus `IO_broker/node-red-flow.json` in Node-RED importieren (Details in `IO_broker/Anleitung_ioBroker.md`).
+3. **Firmware flashen:** In `Arduino/Tomte_ESP32S3.ino` WLAN-Daten und ioBroker-IP eintragen, in der Arduino IDE **`OPI PSRAM`** aktivieren und hochladen.
+
+---
+
+*Viel Freude beim Nachbauen und eine magische Advents- und Weihnachtszeit!* 🎄
