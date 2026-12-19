@@ -1,3 +1,35 @@
+# 🛠️ Stückliste (BOM), Pin-Belegung & Verkabelung
+
+Komplette Hardware-Dokumentation für das 3D-gedruckte Wichtel-Diorama (**Lagerfeuer**, **Sprossenfenster** und **Wichtel-Briefkasten**) auf Basis des **ESP32-S3-DevKitC-1 (N16R8)**.
+
+## 📦 Stückliste (Sourcing)
+1. **Mikrocontroller:** ESP32-S3-DevKitC-1 (**N16R8** – 16 MB Flash, 8 MB OPI PSRAM)
+2. **Mikrofon:** INMP441 Omnidirektionales I2S-Mikrofonmodul
+3. **Verstärker:** MAX98357A I2S Class-D Mono-Verstärker (3W) + Mini-Lautsprecher (4 Ohm / 3 Watt, 40 mm)
+4. **Display:** 0,96" OLED Display (SSD1306, I2C, 128x64 Pixel, Adresse `0x3C`)
+5. **Beleuchtung:** 12x WS2812B NeoPixel (transparentes Lagerfeuer) + 2x WS2812B NeoPixel in Reihe (Briefkasten)
+6. **Taster:** 1x Mikrotaster (unter dem Lagerfeuer) + 1x Mikrotaster (am Briefkasten)
+7. **Stromversorgung:** 5V-USB-Netzteil (Dauerstrom) + optionaler Stützkondensator (Elko 100–470 µF, min. 6,3 V) gegen Spannungsspitzen
+
+## 📌 Pin-Belegung (ESP32-S3 N16R8)
+
+| Bauteil | Pin am Bauteil | ESP32-S3 Pin | Funktion / Hinweis |
+| :--- | :--- | :--- | :--- |
+| **INMP441** *(Mikrofon)* | `WS` / `SCK` / `SD` | `GPIO 4` / `5` / `6` | Wort-Takt, Bit-Takt, Daten |
+| | `L/R` / `VDD` / `GND` | `GND` / `3.3V` / `GND` | `L/R` an `GND` (linker Kanal!), nur `3.3V`! |
+| **MAX98357A** *(Amp)* | `LRC` / `BCLK` / `DIN` | `GPIO 7` / `15` / `16` | I2S-Audioausgabe zum Lautsprecher |
+| | `VIN` / `GND` | `5V` / `GND` | Läuft über geschlossene `IN-OUT`-Brücke |
+| **OLED 0,96"** *(I2C)* | `SDA` / `SCL` | `GPIO 8` / `9` | I2C-Bus (400 kHz), `VCC` an `3.3V` |
+| **12x WS2812B** *(Feuer)* | `DIN` / `+5V` / `GND` | `GPIO 10` / `5V` / `GND` | Lagerfeuer-Effekte |
+| **2x WS2812B** *(Post)* | `DIN` / `+5V` / `GND` | `GPIO 11` / `5V` / `GND` | In Reihe geschaltet (Regenbogen-Alarm) |
+| **BOOT-Knopf** *(onboard)* | *(eingebaut)* | `GPIO 0` | Parallel zum Lagerfeuer-Taster (Debug) |
+| **Lagerfeuer-Taster** | Pol 1 / Pol 2 | `GPIO 12` ↔ `GND` | Sprechtaste (`INPUT_PULLUP`) |
+| **Briefkasten-Taster** | Pol 1 / Pol 2 | `GPIO 13` ↔ `GND` | Spielt Termin-Ansage ab (`INPUT_PULLUP`) |
+
+## ⚠️ Wichtige Hinweise zum Aufbau
+* **Lötbrücke `IN-OUT`:** Auf dem ESP32-S3 neben der USB-Buchse das Pad `IN-OUT` mit Lötzinn brücken, damit `5V` an Verstärker und alle 14 NeoPixels geliefert wird (in Software auf max. 400 mA begrenzt).
+* **Taster & Masse:** Alle `GND`-Leitungen miteinander verbinden. Beide externen Taster nutzen `INPUT_PULLUP` und schalten direkt gegen `GND` (keine Widerstände nötig).
+* **Optionaler 1S LiPo-Betrieb:** Falls statt Netzteil ein 1S LiPo (3,7 V) genutzt wird, zwingend ein TP4056-Modul mit Schutz-IC (`OUT+`/`OUT-`) und einen mechanischen Hauptschalter einbauen. Da `IN-OUT` gebrückt ist, niemals gleichzeitig Akku und USB-Kabel verbinden!
 # 🛠️ Stückliste (Sourcing) & Hardware-Aufbau
 
 ## 📦 Verbaute Komponenten (BOM)
