@@ -1,5 +1,6 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WebServer.h>
 #include <Wire.h>
 #include <ESP_I2S.h>
 #include <FastLED.h>
@@ -11,10 +12,11 @@
 // ==========================================
 const char* ssid = "DEIN_WLAN_NAME";
 const char* password = "DEIN_WLAN_PASSWORT";
-const char* serverUrl = "http://192.168.178"; // <-- Deine ioBroker-IP + :1880/talk!
-#define NUM_LEDS 12
-#define MAX_LED_BRIGHTNESS 35                               // Helligkeit der LEDs (0 bis 255)
-#define AUTO_SLEEP_MINUTES 5                                // Nach wie vielen Minuten Inaktivität Tomte einschläft (0 = aus)
+const char* serverUrl = "http://DEINE_IOBROKER_IP:1880/talk"; // <-- Deine ioBroker-IP anpassen!
+#define NUM_LEDS 12                                            // 12 LEDs im transparenten Lagerfeuer
+#define NUM_POST_LEDS 2                                        // 2 LEDs im Briefkasten
+#define MAX_LED_BRIGHTNESS 35                                  // Helligkeit der LEDs (0 bis 255)
+#define AUTO_SLEEP_MINUTES 5                                   // Nach wie vielen Minuten Inaktivität Tomte einschläft (0 = aus)
 // ==========================================
 
 #define I2S_MIC_WS 4
@@ -27,28 +29,36 @@ const char* serverUrl = "http://192.168.178"; // <-- Deine ioBroker-IP + :1880/t
 
 #define OLED_SDA 8
 #define OLED_SCL 9
-#define LED_DATA 10
+#define LED_DATA 10         // Datenpin für die 12 Lagerfeuer-LEDs
+#define POST_LED_DATA 11    // Datenpin für die 2 Briefkasten-LEDs
 
-#define BOOT_BUTTON_PIN 0   // Eingebauter BOOT-Knopf (zum Debuggen)
-#define DOOR_BUTTON_PIN 12  // Tür-Taster / Reed-Kontakt (gegen GND)
-#define SLEEP_BUTTON_PIN 13 // Schlaf-/Wach-Taster (gegen GND)
+#define BOOT_BUTTON_PIN 0   // Eingebauter BOOT-Knopf (parallel zum Lagerfeuer)
+#define FIRE_BUTTON_PIN 12  // Sprech-Taster unter dem transparenten Lagerfeuer (gegen GND)
+#define POST_BUTTON_PIN 13  // Briefkasten-Taster zum Abhören der Termin-Ansage (gegen GND)
 
 CRGB leds[NUM_LEDS];
 CRGB targetLeds[NUM_LEDS];
+CRGB postLeds[NUM_POST_LEDS];
+
 Adafruit_SSD1306 display(128, 64, &Wire, -1);
 I2SClass i2sMic;
 I2SClass i2sSpk;
+WebServer server(80);
 
 const int sampleRate = 16000;
 const int maxRecordSeconds = 8;
 const int bufferSize = sampleRate * maxRecordSeconds * 2;
 uint8_t* audioBuffer;
 
-// --- SCHLAFMODUS-VARIABLEN ---
+// --- SCHLAFMODUS- & WICHTELPOST-VARIABLEN ---
 bool isSleeping = false;
 bool displayIsOff = false;
 unsigned long sleepStartTime = 0;
 unsigned long lastActivityTime = 0;
+
+bool hasPendingAlarm = false;          // True, solange Wichtelpost im Briefkasten wartet
+int alarmPlayCount = 0;                // Zählt, wie oft die Alarm-MP3 schon abgespielt wurde (max. 5)
+unsigned long lastAlarmSoundTime = 0;  // Zeitpunkt der letzten Alarm-MP3
 
 // --- SCHNEEFLOCKEN-SYSTEM ---
 #define NUM_FLAKES 5
@@ -91,18 +101,34 @@ void setTargetColor(CRGB color) {
   fill_solid(targetLeds, NUM_LEDS, color);
 }
 
+void updatePostLedsEffect() {
+  if (hasPendingAlarm) {
+    uint8_t hue = (millis() / 12) & 0xFF;
+    uint8_t pulse = beatsin8(28, 70, 255);
+    postLeds[0] = CHSV(hue, 255, pulse);
+    postLeds[1] = CHSV(hue + 35, 255, pulse);
+  } else {
+    postLeds[0] = CRGB::Black;
+    postLeds[1] = CRGB::Black;
+  }
+}
+
 void updateSmoothLeds(uint8_t blendSpeed = 25) {
   for (int i = 0; i < NUM_LEDS; i++) {
     leds[i] = blend(leds[i], targetLeds[i], blendSpeed);
   }
+  updatePostLedsEffect();
   FastLED.show();
 }
 
-bool isTalkPressed() {
-  return (digitalRead(BOOT_BUTTON_PIN) == LOW || digitalRead(DOOR_BUTTON_PIN) == LOW);
+bool isFirePressed() {
+  return (digitalRead(BOOT_BUTTON_PIN) == LOW || digitalRead(FIRE_BUTTON_PIN) == LOW);
 }
 
-// --- WICHTEL-FENSTER MIT AUGEN, SCHNEE & SCHLAF-ANIMATION ---
+bool isPostPressed() {
+  return (digitalRead(POST_BUTTON_PIN) == LOW);
+}
+
 void drawTomteEyes(int mode, int lookX = 0, int lookY = 0, int posX = 0, int posY = 0, bool withSnow = true) {
   display.clearDisplay();
   int leftX = 36 + posX;
@@ -142,21 +168,9 @@ void drawTomteEyes(int mode, int lookX = 0, int lookY = 0, int posX = 0, int pos
   if (mode == 5) {
     int step = (millis() / 450) % 4;
     display.setTextColor(SSD1306_WHITE);
-    if (step >= 1) {
-      display.setTextSize(1);
-      display.setCursor(74, 20);
-      display.print("z");
-    }
-    if (step >= 2) {
-      display.setTextSize(1);
-      display.setCursor(86, 13);
-      display.print("Z");
-    }
-    if (step >= 3) {
-      display.setTextSize(2);
-      display.setCursor(98, 5);
-      display.print("z");
-    }
+    if (step >= 1) { display.setTextSize(1); display.setCursor(74, 20); display.print("z"); }
+    if (step >= 2) { display.setTextSize(1); display.setCursor(86, 13); display.print("Z"); }
+    if (step >= 3) { display.setTextSize(2); display.setCursor(98, 5); display.print("z"); }
   } else if (withSnow) {
     updateAndDrawSnow();
   }
@@ -188,13 +202,14 @@ void writeWavHeader(uint8_t* header, int dataSize) {
 void setup() {
   Serial.begin(115200);
   pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
-  pinMode(DOOR_BUTTON_PIN, INPUT_PULLUP);
-  pinMode(SLEEP_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(FIRE_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(POST_BUTTON_PIN, INPUT_PULLUP);
   initSnow();
 
   FastLED.addLeds<WS2812B, LED_DATA, GRB>(leds, NUM_LEDS);
+  FastLED.addLeds<WS2812B, POST_LED_DATA, GRB>(postLeds, NUM_POST_LEDS);
   FastLED.setBrightness(MAX_LED_BRIGHTNESS);
-  FastLED.setMaxPowerInVoltsAndMilliamps(5, 350);
+  FastLED.setMaxPowerInVoltsAndMilliamps(5, 400);
 
   fill_solid(leds, NUM_LEDS, CRGB::Black);
   setTargetColor(CRGB::Blue);
@@ -213,6 +228,15 @@ void setup() {
 
   WiFi.begin(ssid, password);
   while (WiFi.status() != WL_CONNECTED) delay(500);
+  Serial.println("ESP32 IP-Adresse: " + WiFi.localIP().toString());
+
+  server.on("/alarm", []() {
+    hasPendingAlarm = true;
+    alarmPlayCount = 0;
+    lastAlarmSoundTime = 0;
+    server.send(200, "text/plain", "Wichtelpost-Alarm aktiviert!");
+  });
+  server.begin();
 
   startMic();
   lastActivityTime = millis();
@@ -235,28 +259,111 @@ void wakeUpTomte() {
   drawTomteEyes(0, 0, 0, 0, -12, true);
 }
 
-void loop() {
-  static bool lastSleepBtn = HIGH;
-  bool currentSleepBtn = digitalRead(SLEEP_BUTTON_PIN);
-  if (lastSleepBtn == HIGH && currentSleepBtn == LOW) {
-    delay(40);
-    if (digitalRead(SLEEP_BUTTON_PIN) == LOW) {
-      if (!isSleeping) {
-        goToSleepTomte();
-      } else {
-        wakeUpTomte();
+void playServerAudio(String endpoint, bool withMouthAnimation) {
+  String audioUrl = String(serverUrl);
+  audioUrl.replace("/talk", endpoint);
+
+  WiFiClient client;
+  HTTPClient http;
+  http.setTimeout(10000);
+
+  if (http.begin(client, audioUrl)) {
+    int httpCode = http.GET();
+    if (httpCode == 200) {
+      if (withMouthAnimation) {
+        drawTomteEyes(4, 0, 0, 0, -12, false);
+        setTargetColor(CRGB(120, 50, 0));
+        for (int i = 0; i < 10; i++) { updateSmoothLeds(35); delay(10); }
       }
+
+      http.setTimeout(1500);
+      client.setTimeout(1500);
+
+      i2sMic.end();
+      delay(20);
+      i2sSpk.setPins(I2S_SPK_BCLK, I2S_SPK_LRC, I2S_SPK_DIN, -1);
+      i2sSpk.begin(I2S_MODE_STD, 24000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
+      delay(40);
+
+      int totalLenAudio = http.getSize();
+      WiFiClient* stream = http.getStreamPtr();
+      unsigned long startWait = millis();
+      while (stream->available() < 1024 && millis() - startWait < 1000) delay(5);
+
+      uint8_t wavHeader[44];
+      stream->readBytes(wavHeader, 44);
+
+      int bytesPlayed = 44;
+      uint8_t buf[1024];
+      unsigned long lastData = millis();
+      float smoothLevel = 30.0;
+
+      while ((totalLenAudio < 0 || bytesPlayed < totalLenAudio) && (millis() - lastData < 1200)) {
+        if (stream->available()) {
+          size_t n = stream->readBytes(buf, sizeof(buf));
+          if (n > 0) {
+            i2sSpk.write(buf, n);
+            bytesPlayed += n;
+            lastData = millis();
+
+            if (withMouthAnimation) {
+              int16_t* samples = (int16_t*)buf;
+              float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 140.0);
+              smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
+              setTargetColor(CRGB((uint8_t)smoothLevel, (uint8_t)(smoothLevel * 0.45), 0));
+            }
+            updateSmoothLeds(45);
+          }
+        } else if (!http.connected()) {
+          break;
+        } else {
+          delay(2);
+        }
+      }
+      i2sSpk.end();
+      delay(20);
+      startMic();
+    }
+    http.end();
+  }
+}
+
+void loop() {
+  server.handleClient();
+
+  if (hasPendingAlarm && isPostPressed()) {
+    delay(40);
+    if (isPostPressed()) {
+      hasPendingAlarm = false;
+      alarmPlayCount = 0;
+      if (isSleeping) wakeUpTomte();
+      lastActivityTime = millis();
+      updateSmoothLeds(40);
+      playServerAudio("/alarm_text", true);
+      while (isPostPressed()) delay(20);
+      lastActivityTime = millis();
+      return;
     }
   }
-  lastSleepBtn = currentSleepBtn;
 
-  if (isSleeping && isTalkPressed()) {
+  if (hasPendingAlarm && alarmPlayCount < 5) {
+    if (alarmPlayCount == 0 || (millis() - lastAlarmSoundTime >= 120000UL)) {
+      if (isSleeping) wakeUpTomte();
+      lastActivityTime = millis();
+      alarmPlayCount++;
+      lastAlarmSoundTime = millis();
+      updateSmoothLeds(40);
+      playServerAudio("/alarm_ton", false);
+    }
+  }
+
+  if (isSleeping && isFirePressed()) {
     wakeUpTomte();
   }
 
   if (isSleeping) {
     static unsigned long lastSleepFrame = 0;
-    if (millis() - lastSleepFrame > 80) {
+    if (millis() - lastSleepFrame > 50) {
       lastSleepFrame = millis();
       updateSmoothLeds(25);
 
@@ -294,7 +401,7 @@ void loop() {
   static int lookX = 0, lookY = 0;
   static int currentPosX = 0, currentPosY = -12;
 
-  if (millis() - lastFrame > 65) {
+  if (millis() - lastFrame > 50) {
     lastFrame = millis();
     updateSmoothLeds(20);
 
@@ -319,13 +426,14 @@ void loop() {
     drawTomteEyes(eyeMode, lookX, lookY, currentPosX, currentPosY, true);
   }
 
-  if (isTalkPressed() && audioBuffer != NULL) {
+  if (isFirePressed() && audioBuffer != NULL) {
     lastActivityTime = millis();
+
     setTargetColor(CRGB::Green);
     drawTomteEyes(2, 0, -2, 0, -12, false);
 
     int recordedBytes = 0;
-    while (isTalkPressed() && recordedBytes < bufferSize) {
+    while (isFirePressed() && recordedBytes < bufferSize) {
       size_t bytesRead = i2sMic.readBytes((char*)(audioBuffer + 44 + recordedBytes), 512);
       recordedBytes += bytesRead;
       if (recordedBytes % 2048 == 0) updateSmoothLeds(35);
