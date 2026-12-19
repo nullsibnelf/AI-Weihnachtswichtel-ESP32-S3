@@ -10,9 +10,9 @@ Hinter einer kleinen Wichteltür wohnt **Tomte** auf Basis eines **ESP32-S3** un
 
 * 🔥 **Interaktives Lagerfeuer als Sprechtaste (12x WS2812B):** Im Ruhezustand glimmt ein gemütliches Kaminfeuer. Ein Druck auf das Lagerfeuer startet die Aufnahme – die LEDs zeigen den Status von *Zuhören* (Grün) über *Nachdenken* (Lila) bis hin zum sanften *Pulsieren beim Sprechen* (Gold, strombegrenzt auf 400 mA).
 * 🪟 **Lebendiges Sprossenfenster (0,96" OLED):** Tomte blinzelt, schaut neugierig durch verschiedene Scheiben ins Zimmer, während draußen Schneeflocken vorbeirieseln. Nach 5 Minuten Ruhe schläft er mit einer kleinen `zZz`-Animation ein, bevor Display und Feuer komplett ausgehen.
-  ![Tomte schaut aus dem Fenster](media/tomte_wach.gif)
+  ![Tomte schaut aus dem Fenster](media/watching.gif)
 
-![Tomte schläft ein](media/tomte_schlaf.gif)
+![Tomte schläft ein](media/sleeping.gif)
 
 * 📬 **Wichtel-Briefkasten mit Termin-Alarm (2x WS2812B):** Über einen eigenen Zeitplan im ioBroker läutet Tomte per MP3-Glocke (bis zu 5-mal alle 2 Minuten) und lässt den Briefkasten regenbogenfarben pulsieren – bis die Briefkasten-Taste gedrückt wird und er seine Nachricht vorliest.
 * 🪄 **Smart-Home-Zauber & Gedächtnis (ioBroker & Node-RED):** Tomte merkt sich die letzten 6 Nachrichten und schaltet per geheimem Zauberwort (`[ROLLO_HOCH]`, `[LICHT_AN]`, `[MUSIK_AN]`) Geräte im ioBroker.
