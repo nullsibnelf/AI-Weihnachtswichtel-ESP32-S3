@@ -15,8 +15,14 @@ const char* password = "DEIN_WLAN_PASSWORT";
 const char* serverUrl = "http://DEINE_IOBROKER_IP:1880/talk"; // <-- Deine ioBroker-IP anpassen!
 #define NUM_LEDS 12                                            // 12 LEDs im transparenten Lagerfeuer
 #define NUM_POST_LEDS 2                                        // 2 LEDs im Briefkasten
-#define MAX_LED_BRIGHTNESS 35                                  // Helligkeit der LEDs (0 bis 255)
+#define MAX_LED_BRIGHTNESS 35                                  // Maximale Gesamthelligkeit (0 bis 255)
 #define AUTO_SLEEP_MINUTES 5                                   // Nach wie vielen Minuten Inaktivität Tomte einschläft (0 = aus)
+
+// --- LAGERFEUER-FARBEN (RGB-Werte 0 bis 255) ---
+const CRGB FIRE_COLOR_LOW  = CRGB(255, 20, 0);                 // Glut-Farbe (tiefes Rot)
+const CRGB FIRE_COLOR_HIGH = CRGB(255, 175, 0);                // Flammen-Farbe (warmes Gelb-Orange)
+#define FIRE_MIN_BRIGHT 35                                     // Minimale Helligkeit beim Glimmen (in %)
+#define FIRE_MAX_BRIGHT 80                                     // Maximale Helligkeit beim Glimmen (in %)
 // ==========================================
 
 #define I2S_MIC_WS 4
@@ -272,7 +278,7 @@ void playServerAudio(String endpoint, bool withMouthAnimation) {
     if (httpCode == 200) {
       if (withMouthAnimation) {
         drawTomteEyes(4, 0, 0, 0, -12, false);
-        setTargetColor(CRGB(120, 50, 0));
+        setTargetColor(FIRE_COLOR_HIGH);
         for (int i = 0; i < 10; i++) { updateSmoothLeds(35); delay(10); }
       }
 
@@ -308,9 +314,10 @@ void playServerAudio(String endpoint, bool withMouthAnimation) {
 
             if (withMouthAnimation) {
               int16_t* samples = (int16_t*)buf;
-              float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 140.0);
+              float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 255.0);
               smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
-              setTargetColor(CRGB((uint8_t)smoothLevel, (uint8_t)(smoothLevel * 0.45), 0));
+              CRGB talkColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, (uint8_t)smoothLevel);
+              setTargetColor(talkColor);
             }
             updateSmoothLeds(45);
           }
@@ -386,11 +393,15 @@ void loop() {
     return;
   }
 
+  // --- LEBENDIGES LAGERFEUER-FLACKERN (Mischung aus Glut-Rot & Flammen-Gelb) ---
   static unsigned long lastFlickerTarget = 0;
-  if (millis() - lastFlickerTarget > 220) {
+  if (millis() - lastFlickerTarget > 180) {
     for (int i = 0; i < NUM_LEDS; i++) {
-      uint8_t flicker = random(45, 85);
-      targetLeds[i] = CRGB(flicker, flicker * 0.55, flicker * 0.1);
+      uint8_t colorMix = random(0, 256); // 0 = tiefes Rot (FIRE_COLOR_LOW), 255 = helles Gelb (FIRE_COLOR_HIGH)
+      uint8_t brightPct = random(FIRE_MIN_BRIGHT, FIRE_MAX_BRIGHT + 1);
+      CRGB flameColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, colorMix);
+      flameColor.nscale8(map(brightPct, 0, 100, 0, 255));
+      targetLeds[i] = flameColor;
     }
     lastFlickerTarget = millis();
   }
@@ -403,7 +414,7 @@ void loop() {
 
   if (millis() - lastFrame > 50) {
     lastFrame = millis();
-    updateSmoothLeds(20);
+    updateSmoothLeds(25);
 
     if (millis() > nextEyeAction) {
       if (eyeMode == 0 && random(0, 10) < 3) {
@@ -480,7 +491,7 @@ void sendAudioToTomte(uint8_t* data, int len) {
       if (httpCode == 200) {
         drawTomteEyes(4, 0, 0, 0, -12, false);
 
-        setTargetColor(CRGB(120, 50, 0));
+        setTargetColor(FIRE_COLOR_HIGH);
         for (int i = 0; i < 10; i++) {
           updateSmoothLeds(35);
           delay(10);
@@ -520,10 +531,11 @@ void sendAudioToTomte(uint8_t* data, int len) {
               lastData = millis();
 
               int16_t* samples = (int16_t*)buf;
-              float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 140.0);
+              float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 255.0);
               smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
 
-              setTargetColor(CRGB((uint8_t)smoothLevel, (uint8_t)(smoothLevel * 0.45), 0));
+              CRGB talkColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, (uint8_t)smoothLevel);
+              setTargetColor(talkColor);
               updateSmoothLeds(45);
             }
           } else if (!http.connected()) {
