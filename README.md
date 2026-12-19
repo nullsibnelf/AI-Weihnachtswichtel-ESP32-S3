@@ -2,7 +2,7 @@
 
 Interaktiver Weihnachtswichtel im 3D-Druck-Gehäuse mit Lagerfeuer-Sprechtaste, OLED-Sprossenfenster und Briefkasten-Alarm.
 
-## ✨ Funktionen (3D-Druck-Redesign)
+## ✨ Funktionen
 * **Sprossenfenster (OLED):** Animierte Augen, Positionswechsel, Schneeflocken und automatischer Schlafmodus nach 5 Minuten (`zZz`).
 * **Lagerfeuer-Taste (12x WS2812B):** Kaminfeuer im Ruhezustand; Drücken startet die Sprachaufnahme (Grün -> Lila -> Gold, max. 400 mA).
 * **Briefkasten-Alarm (2x WS2812B):** Zeitplan-Erinnerungen läuten per MP3-Glocke (bis zu 5x alle 2 Min.) und lassen die Briefkasten-LEDs regenbogenfarben pulsieren, bis die Briefkasten-Taste gedrückt wird.
@@ -23,7 +23,7 @@ Interaktiver Weihnachtswichtel im 3D-Druck-Gehäuse mit Lagerfeuer-Sprechtaste, 
 
 **Tomte** ist ein sprechender Weihnachtswichtel auf Basis eines **ESP32-S3** und **ioBroker / Node-RED**. Hinter einem kleinen OLED-Sprossenfenster schaut Tomte neugierig ins Kinderzimmer, führt kindgerechte Gespräche mit Gedächtnis und kann sogar Smart-Home-Geräte (wie den Rollladen) „verzaubern“.
 
-## ✨ Funktionen (Endstand)
+## ✨ Funktionen
 * **Animiertes Sprossenfenster (OLED):** Tomte blinzelt, wechselt die Fensterplätze, während draußen Schneeflocken vorbeirieseln.
 * **Schlafmodus (`zZz`):** Per Taster oder automatisch nach 5 Minuten Inaktivität schläft Tomte ein (10 Sek. Schnarch-Animation, danach Display & LEDs komplett aus).
 * **12x NeoPixel-Ambiente:** Sanftes Kaminfeuer-Glimmen im Ruhezustand, grünes Leuchten beim Zuhören, lila beim Nachdenken und weiches Pulsieren beim Sprechen (strombegrenzt auf 350 mA).
