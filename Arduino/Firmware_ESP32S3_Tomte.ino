@@ -1,3 +1,4 @@
+
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WebServer.h>
@@ -12,7 +13,7 @@
 // ==========================================
 const char* ssid = "DEIN_WLAN_NAME";
 const char* password = "DEIN_WLAN_PASSWORT";
-const char* serverUrl = "http://DEINE_IOBROKER_IP:1880/talk"; // <-- Deine ioBroker-IP anpassen!
+const char* serverUrl = "http://DEINE_IOBROKER_IP:1880/talk";  // <-- Deine ioBroker-IP anpassen!
 #define NUM_LEDS 12                                            // 12 LEDs im transparenten Lagerfeuer
 #define NUM_POST_LEDS 2                                        // 2 LEDs im Briefkasten
 #define MAX_LED_BRIGHTNESS 35                                  // Maximale Gesamthelligkeit (0 bis 255)
@@ -21,8 +22,6 @@ const char* serverUrl = "http://DEINE_IOBROKER_IP:1880/talk"; // <-- Deine ioBro
 // --- LAGERFEUER-FARBEN (RGB-Werte 0 bis 255) ---
 const CRGB FIRE_COLOR_LOW  = CRGB(255, 20, 0);                 // Glut-Farbe (tiefes Rot)
 const CRGB FIRE_COLOR_HIGH = CRGB(255, 175, 0);                // Flammen-Farbe (warmes Gelb-Orange)
-#define FIRE_MIN_BRIGHT 35                                     // Minimale Helligkeit beim Glimmen (in %)
-#define FIRE_MAX_BRIGHT 80                                     // Maximale Helligkeit beim Glimmen (in %)
 // ==========================================
 
 #define I2S_MIC_WS 4
@@ -32,6 +31,7 @@ const CRGB FIRE_COLOR_HIGH = CRGB(255, 175, 0);                // Flammen-Farbe 
 #define I2S_SPK_LRC 7
 #define I2S_SPK_BCLK 15
 #define I2S_SPK_DIN 16
+#define I2S_SPK_SD 17       // Shutdown-Pin (SD) des MAX98357A auf GPIO 17
 
 #define OLED_SDA 8
 #define OLED_SCL 9
@@ -207,6 +207,9 @@ void writeWavHeader(uint8_t* header, int dataSize) {
 
 void setup() {
   Serial.begin(115200);
+  pinMode(I2S_SPK_SD, OUTPUT);
+  digitalWrite(I2S_SPK_SD, HIGH); // Endstufe dauerhaft aktiv (verhindert SD-Umschaltplopp)
+
   pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
   pinMode(FIRE_BUTTON_PIN, INPUT_PULLUP);
   pinMode(POST_BUTTON_PIN, INPUT_PULLUP);
@@ -289,7 +292,9 @@ void playServerAudio(String endpoint, bool withMouthAnimation) {
       delay(20);
       i2sSpk.setPins(I2S_SPK_BCLK, I2S_SPK_LRC, I2S_SPK_DIN, -1);
       i2sSpk.begin(I2S_MODE_STD, 24000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
-      delay(40);
+
+      uint8_t silence[480] = {0};
+      for (int i = 0; i < 6; i++) i2sSpk.write(silence, sizeof(silence));
 
       int totalLenAudio = http.getSize();
       WiFiClient* stream = http.getStreamPtr();
@@ -297,23 +302,39 @@ void playServerAudio(String endpoint, bool withMouthAnimation) {
       while (stream->available() < 1024 && millis() - startWait < 1000) delay(5);
 
       uint8_t wavHeader[44];
-      stream->readBytes(wavHeader, 44);
+      int headerRead = 0;
+      unsigned long headerStart = millis();
+      while (headerRead < 44 && (millis() - headerStart < 1000)) {
+        if (stream->available()) {
+          headerRead += stream->readBytes(wavHeader + headerRead, 44 - headerRead);
+        } else {
+          delay(1);
+        }
+      }
 
       int bytesPlayed = 44;
       uint8_t buf[1024];
       unsigned long lastData = millis();
       float smoothLevel = 30.0;
+      int fadeSamples = 0;
+      const int FADE_TOTAL = 240;
 
       while ((totalLenAudio < 0 || bytesPlayed < totalLenAudio) && (millis() - lastData < 1200)) {
         if (stream->available()) {
           size_t n = stream->readBytes(buf, sizeof(buf));
           if (n > 0) {
+            int16_t* samples = (int16_t*)buf;
+            int sampleCount = n / 2;
+
+            for (int s = 0; s < sampleCount && fadeSamples < FADE_TOTAL; s++, fadeSamples++) {
+              samples[s] = (int16_t)((samples[s] * fadeSamples) / FADE_TOTAL);
+            }
+
             i2sSpk.write(buf, n);
             bytesPlayed += n;
             lastData = millis();
 
             if (withMouthAnimation) {
-              int16_t* samples = (int16_t*)buf;
               float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 255.0);
               smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
               CRGB talkColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, (uint8_t)smoothLevel);
@@ -327,6 +348,8 @@ void playServerAudio(String endpoint, bool withMouthAnimation) {
           delay(2);
         }
       }
+
+      for (int i = 0; i < 4; i++) i2sSpk.write(silence, sizeof(silence));
       i2sSpk.end();
       delay(20);
       startMic();
@@ -335,6 +358,122 @@ void playServerAudio(String endpoint, bool withMouthAnimation) {
   }
 }
 
+void sendAudioToTomte(uint8_t* data, int len) {
+  WiFiClient client;
+  HTTPClient http;
+  http.setTimeout(25000);
+
+  if (http.begin(client, serverUrl)) {
+    String boundary = "----ESP32Boundary";
+    http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+
+    String head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voice.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
+    String tail = "\r\n--" + boundary + "--\r\n";
+
+    int totalLen = head.length() + len + tail.length();
+    uint8_t* postBody = (uint8_t*)ps_malloc(totalLen);
+    if (!postBody) postBody = (uint8_t*)malloc(totalLen);
+
+    if (postBody) {
+      memcpy(postBody, head.c_str(), head.length());
+      memcpy(postBody + head.length(), data, len);
+      memcpy(postBody + head.length() + len, tail.c_str(), tail.length());
+
+      int httpCode = http.POST(postBody, totalLen);
+      free(postBody);
+
+      if (httpCode == 200) {
+        drawTomteEyes(4, 0, 0, 0, -12, false);
+
+        setTargetColor(FIRE_COLOR_HIGH);
+        for (int i = 0; i < 10; i++) {
+          updateSmoothLeds(35);
+          delay(10);
+        }
+
+        http.setTimeout(1500);
+        client.setTimeout(1500);
+
+        i2sMic.end();
+        delay(20);
+        i2sSpk.setPins(I2S_SPK_BCLK, I2S_SPK_LRC, I2S_SPK_DIN, -1);
+        i2sSpk.begin(I2S_MODE_STD, 24000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
+
+        uint8_t silence[480] = {0};
+        for (int i = 0; i < 6; i++) i2sSpk.write(silence, sizeof(silence));
+
+        int totalLenAudio = http.getSize();
+        WiFiClient* stream = http.getStreamPtr();
+
+        unsigned long startWait = millis();
+        while (stream->available() < 1024 && millis() - startWait < 1000) {
+          delay(5);
+        }
+
+        uint8_t wavHeader[44];
+        int headerRead = 0;
+        unsigned long headerStart = millis();
+        while (headerRead < 44 && (millis() - headerStart < 1000)) {
+          if (stream->available()) {
+            headerRead += stream->readBytes(wavHeader + headerRead, 44 - headerRead);
+          } else {
+            delay(1);
+          }
+        }
+
+        int bytesPlayed = 44;
+        uint8_t buf[1024];
+        unsigned long lastData = millis();
+        float smoothLevel = 30.0;
+        int fadeSamples = 0;
+        const int FADE_TOTAL = 240;
+
+        while ((totalLenAudio < 0 || bytesPlayed < totalLenAudio) && (millis() - lastData < 1200)) {
+          if (stream->available()) {
+            size_t n = stream->readBytes(buf, sizeof(buf));
+            if (n > 0) {
+              int16_t* samples = (int16_t*)buf;
+              int sampleCount = n / 2;
+
+              for (int s = 0; s < sampleCount && fadeSamples < FADE_TOTAL; s++, fadeSamples++) {
+                samples[s] = (int16_t)((samples[s] * fadeSamples) / FADE_TOTAL);
+              }
+
+              i2sSpk.write(buf, n);
+              bytesPlayed += n;
+              lastData = millis();
+
+              float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 255.0);
+              smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
+
+              CRGB talkColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, (uint8_t)smoothLevel);
+              setTargetColor(talkColor);
+              updateSmoothLeds(45);
+            }
+          } else if (!http.connected()) {
+            break;
+          } else {
+            delay(2);
+          }
+        }
+
+        for (int i = 0; i < 4; i++) i2sSpk.write(silence, sizeof(silence));
+        i2sSpk.end();
+        delay(20);
+        startMic();
+      } else {
+        setTargetColor(CRGB::Red);
+        for (int i = 0; i < 15; i++) {
+          updateSmoothLeds(40);
+          delay(10);
+        }
+        drawTomteEyes(1, 0, 0, 0, -12, false);
+        delay(2000);
+      }
+    }
+    http.end();
+  }
+}
 void loop() {
   server.handleClient();
 
@@ -393,15 +532,15 @@ void loop() {
     return;
   }
 
-  // --- LEBENDIGES LAGERFEUER-FLACKERN (Mischung aus Glut-Rot & Flammen-Gelb) ---
+  // --- LEBENDIGES LAGERFEUER-FLACKERN (schnelles, kontrastreiches Rot-Gelb-Spiel) ---
   static unsigned long lastFlickerTarget = 0;
-  if (millis() - lastFlickerTarget > 180) {
+  if (millis() - lastFlickerTarget > 75) {
     for (int i = 0; i < NUM_LEDS; i++) {
-      uint8_t colorMix = random(0, 256); // 0 = tiefes Rot (FIRE_COLOR_LOW), 255 = helles Gelb (FIRE_COLOR_HIGH)
-      uint8_t brightPct = random(FIRE_MIN_BRIGHT, FIRE_MAX_BRIGHT + 1);
-      CRGB flameColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, colorMix);
-      flameColor.nscale8(map(brightPct, 0, 100, 0, 255));
-      targetLeds[i] = flameColor;
+      int flicker = random(-35, 36);
+      uint8_t baseB = constrain(75 + flicker, 20, 120);
+      uint8_t r = baseB * 2;
+      uint8_t g = random(0, baseB / 2);
+      targetLeds[i] = CRGB(r, g, 0);
     }
     lastFlickerTarget = millis();
   }
@@ -414,7 +553,7 @@ void loop() {
 
   if (millis() - lastFrame > 50) {
     lastFrame = millis();
-    updateSmoothLeds(25);
+    updateSmoothLeds(55);
 
     if (millis() > nextEyeAction) {
       if (eyeMode == 0 && random(0, 10) < 3) {
@@ -461,103 +600,5 @@ void loop() {
       sendAudioToTomte(audioBuffer, recordedBytes + 44);
     }
     lastActivityTime = millis();
-  }
-}
-
-void sendAudioToTomte(uint8_t* data, int len) {
-  WiFiClient client;
-  HTTPClient http;
-  http.setTimeout(25000);
-
-  if (http.begin(client, serverUrl)) {
-    String boundary = "----ESP32Boundary";
-    http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
-
-    String head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voice.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
-    String tail = "\r\n--" + boundary + "--\r\n";
-
-    int totalLen = head.length() + len + tail.length();
-    uint8_t* postBody = (uint8_t*)ps_malloc(totalLen);
-    if (!postBody) postBody = (uint8_t*)malloc(totalLen);
-
-    if (postBody) {
-      memcpy(postBody, head.c_str(), head.length());
-      memcpy(postBody + head.length(), data, len);
-      memcpy(postBody + head.length() + len, tail.c_str(), tail.length());
-
-      int httpCode = http.POST(postBody, totalLen);
-      free(postBody);
-
-      if (httpCode == 200) {
-        drawTomteEyes(4, 0, 0, 0, -12, false);
-
-        setTargetColor(FIRE_COLOR_HIGH);
-        for (int i = 0; i < 10; i++) {
-          updateSmoothLeds(35);
-          delay(10);
-        }
-
-        http.setTimeout(1500);
-        client.setTimeout(1500);
-
-        i2sMic.end();
-        delay(20);
-        i2sSpk.setPins(I2S_SPK_BCLK, I2S_SPK_LRC, I2S_SPK_DIN, -1);
-        i2sSpk.begin(I2S_MODE_STD, 24000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
-        delay(40);
-
-        int totalLenAudio = http.getSize();
-        WiFiClient* stream = http.getStreamPtr();
-
-        unsigned long startWait = millis();
-        while (stream->available() < 1024 && millis() - startWait < 1000) {
-          delay(5);
-        }
-
-        uint8_t wavHeader[44];
-        stream->readBytes(wavHeader, 44);
-
-        int bytesPlayed = 44;
-        uint8_t buf[1024];
-        unsigned long lastData = millis();
-        float smoothLevel = 30.0;
-
-        while ((totalLenAudio < 0 || bytesPlayed < totalLenAudio) && (millis() - lastData < 1200)) {
-          if (stream->available()) {
-            size_t n = stream->readBytes(buf, sizeof(buf));
-            if (n > 0) {
-              i2sSpk.write(buf, n);
-              bytesPlayed += n;
-              lastData = millis();
-
-              int16_t* samples = (int16_t*)buf;
-              float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 255.0);
-              smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
-
-              CRGB talkColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, (uint8_t)smoothLevel);
-              setTargetColor(talkColor);
-              updateSmoothLeds(45);
-            }
-          } else if (!http.connected()) {
-            break;
-          } else {
-            delay(2);
-          }
-        }
-
-        i2sSpk.end();
-        delay(20);
-        startMic();
-      } else {
-        setTargetColor(CRGB::Red);
-        for (int i = 0; i < 15; i++) {
-          updateSmoothLeds(40);
-          delay(10);
-        }
-        drawTomteEyes(1, 0, 0, 0, -12, false);
-        delay(2000);
-      }
-    }
-    http.end();
   }
 }
