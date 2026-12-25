@@ -1,0 +1,9 @@
+# Persönliche WLAN- und Server-Zugangsdaten nicht hochladen
+**/config.h
+config.h
+
+# Build-Artefakte & Betriebssystem-Dateien
+build/
+.vscode/
+.DS_Store
+Thumbs.db

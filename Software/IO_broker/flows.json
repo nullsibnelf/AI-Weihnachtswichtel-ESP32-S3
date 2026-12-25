@@ -1,0 +1,1113 @@
+[
+    {
+        "id": "tab_tomte_in",
+        "type": "tab",
+        "label": "Tomte - Eingänge",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "tab_tomte_brain",
+        "type": "tab",
+        "label": "Tomte - Gehirn",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "tab_tomte_out",
+        "type": "tab",
+        "label": "Tomte - Ausgabe",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "tab_tomte_cal",
+        "type": "tab",
+        "label": "Tomte - Kalender & Wecker",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "tab_tomte_post",
+        "type": "tab",
+        "label": "Tomte - Briefkasten",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "talk_in_node",
+        "type": "http in",
+        "z": "tab_tomte_in",
+        "name": "POST /talk (ESP32)",
+        "url": "/talk",
+        "method": "post",
+        "upload": true,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 120,
+        "wires": [
+            [
+                "talk_extract_buf"
+            ]
+        ]
+    },
+    {
+        "id": "talk_extract_buf",
+        "type": "function",
+        "z": "tab_tomte_in",
+        "name": "Audio-Buffer holen",
+        "func": "if (msg.req && msg.req.files && msg.req.files.length > 0) {\n    msg.payload = msg.req.files[0].buffer;\n    return msg;\n}\nreturn null;",
+        "outputs": 1,
+        "x": 370,
+        "y": 120,
+        "wires": [
+            [
+                "talk_save_wav"
+            ]
+        ]
+    },
+    {
+        "id": "talk_save_wav",
+        "type": "file",
+        "z": "tab_tomte_in",
+        "name": "1. Sprachaufnahme speichern",
+        "filename": "/tmp/input.wav",
+        "filenameType": "str",
+        "appendNewline": false,
+        "createDir": true,
+        "overwriteFile": "true",
+        "encoding": "none",
+        "x": 610,
+        "y": 120,
+        "wires": [
+            [
+                "talk_get_key"
+            ]
+        ]
+    },
+    {
+        "id": "talk_get_key",
+        "type": "ioBroker get",
+        "z": "tab_tomte_in",
+        "name": "🔑 Groq Key holen",
+        "topic": "0_userdata.0.Tomte.Groq_Key",
+        "attrname": "groq_key",
+        "payloadType": "value",
+        "x": 850,
+        "y": 120,
+        "wires": [
+            [
+                "talk_whisper_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "talk_whisper_cmd",
+        "type": "function",
+        "z": "tab_tomte_in",
+        "name": "2. Whisper Befehl bauen",
+        "func": "const key = (msg.groq_key || '').trim();\nconst url = 'https://' + 'api.groq' + '.com/openai/v1/audio/transcriptions';\nmsg.payload = `curl -s -X POST \"${url}\" -H \"Authorization: Bearer ${key}\" -F \"file=@/tmp/input.wav\" -F \"model=whisper-large-v3-turbo\" -F \"language=de\"`;\nreturn msg;",
+        "outputs": 1,
+        "x": 250,
+        "y": 220,
+        "wires": [
+            [
+                "talk_whisper_exec"
+            ]
+        ]
+    },
+    {
+        "id": "talk_whisper_exec",
+        "type": "exec",
+        "z": "tab_tomte_in",
+        "command": "",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "15",
+        "winHide": false,
+        "oldrc": false,
+        "name": "Whisper Transkription",
+        "x": 490,
+        "y": 220,
+        "wires": [
+            [
+                "talk_parse_text"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "talk_parse_text",
+        "type": "function",
+        "z": "tab_tomte_in",
+        "name": "Text auslesen",
+        "func": "try {\n    const data = JSON.parse(msg.payload);\n    if (!data.text || !data.text.trim()) return null;\n    msg.userText = data.text.trim();\n    msg.silent = false;\n    return msg;\n} catch (e) {\n    return null;\n}",
+        "outputs": 1,
+        "x": 710,
+        "y": 220,
+        "wires": [
+            [
+                "link_to_brain"
+            ]
+        ]
+    },
+    {
+        "id": "sim_in_node",
+        "type": "http in",
+        "z": "tab_tomte_in",
+        "name": "GET /simulate (Webhook)",
+        "url": "/simulate",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 160,
+        "y": 340,
+        "wires": [
+            [
+                "sim_prep_node"
+            ]
+        ]
+    },
+    {
+        "id": "sim_prep_node",
+        "type": "function",
+        "z": "tab_tomte_in",
+        "name": "Simulation vorbereiten",
+        "func": "const text = (msg.req.query.text || '').trim();\nif (!text) {\n    msg.statusCode = 400;\n    msg.payload = 'Bitte ?text=... an die URL anhaengen';\n    return [null, msg];\n}\nmsg.userText = text;\nmsg.silent = true;\nreturn [msg, null];",
+        "outputs": 2,
+        "x": 410,
+        "y": 340,
+        "wires": [
+            [
+                "sim_get_groq_key"
+            ],
+            [
+                "sim_err_res"
+            ]
+        ]
+    },
+    {
+        "id": "sim_get_groq_key",
+        "type": "ioBroker get",
+        "z": "tab_tomte_in",
+        "name": "🔑 Groq Key holen",
+        "topic": "0_userdata.0.Tomte.Groq_Key",
+        "attrname": "groq_key",
+        "payloadType": "value",
+        "x": 660,
+        "y": 320,
+        "wires": [
+            [
+                "link_to_brain"
+            ]
+        ]
+    },
+    {
+        "id": "sim_err_res",
+        "type": "http response",
+        "z": "tab_tomte_in",
+        "name": "Fehler-Antwort",
+        "statusCode": "400",
+        "headers": {},
+        "x": 650,
+        "y": 380,
+        "wires": []
+    },
+    {
+        "id": "link_to_brain",
+        "type": "link out",
+        "z": "tab_tomte_in",
+        "name": "An Tomte Gehirn",
+        "mode": "link",
+        "links": [
+            "link_from_in"
+        ],
+        "x": 935,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "link_from_in",
+        "type": "link in",
+        "z": "tab_tomte_brain",
+        "name": "Von Tomte Eingänge",
+        "links": [
+            "link_to_brain"
+        ],
+        "x": 115,
+        "y": 280,
+        "wires": [
+            [
+                "brain_route_search"
+            ]
+        ]
+    },
+    {
+        "id": "brain_route_search",
+        "type": "function",
+        "z": "tab_tomte_brain",
+        "name": "Websuche nötig?",
+        "func": "const text = (msg.userText || '').toLowerCase();\nconst keywords = [\n    'heute', 'gestern', 'morgen', 'aktuell', 'wetter', 'grad', 'temperatur',\n    'regnet', 'schneit', 'spiel', 'ergebnis', 'score', 'gewonnen', 'verloren',\n    'nachrichten', 'news', 'passiert', 'datum', 'uhrzeit', 'spät', 'wann', 'wer hat', 'nfl', 'bundesliga'\n];\n\nconst brauchtSuche = keywords.some(kw => text.includes(kw));\n\nif (brauchtSuche) {\n    return [msg, null];\n} else {\n    msg.tavilyData = null;\n    return [null, msg];\n}",
+        "outputs": 2,
+        "x": 310,
+        "y": 280,
+        "wires": [
+            [
+                "brain_get_tavily"
+            ],
+            [
+                "brain_get_char"
+            ]
+        ]
+    },
+    {
+        "id": "brain_get_tavily",
+        "type": "ioBroker get",
+        "z": "tab_tomte_brain",
+        "name": "🔑 Tavily Key holen",
+        "topic": "0_userdata.0.Tomte.Tavily_Key",
+        "attrname": "tavily_key",
+        "payloadType": "value",
+        "errOnInvalidState": "nothing",
+        "x": 540,
+        "y": 240,
+        "wires": [
+            [
+                "brain_tavily_prep"
+            ]
+        ]
+    },
+    {
+        "id": "brain_tavily_prep",
+        "type": "function",
+        "z": "tab_tomte_brain",
+        "name": "🔍 Tavily Suche vorbereiten",
+        "func": "const heute = new Date().toLocaleDateString('de-DE', { year: 'numeric', month: 'long', day: 'numeric' });\nmsg.url = 'https://' + 'api.tavily' + '.com/search';\nmsg.headers = { 'Content-Type': 'application/json' };\nmsg.payload = {\n    api_key: (msg.tavily_key || '').trim(),\n    query: `${msg.userText} (Stand: ${heute})`,\n    search_depth: 'basic',\n    include_answer: false,\n    max_results: 4\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 770,
+        "y": 240,
+        "wires": [
+            [
+                "brain_tavily_req"
+            ]
+        ]
+    },
+    {
+        "id": "brain_tavily_req",
+        "type": "http request",
+        "z": "tab_tomte_brain",
+        "name": "Tavily Websuche",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 990,
+        "y": 240,
+        "wires": [
+            [
+                "brain_save_tavily"
+            ]
+        ]
+    },
+    {
+        "id": "brain_save_tavily",
+        "type": "function",
+        "z": "tab_tomte_brain",
+        "name": "Suchergebnis sichern",
+        "func": "msg.tavilyData = msg.payload;\nreturn msg;",
+        "outputs": 1,
+        "x": 1200,
+        "y": 240,
+        "wires": [
+            [
+                "brain_get_char"
+            ]
+        ]
+    },
+    {
+        "id": "brain_get_char",
+        "type": "ioBroker get",
+        "z": "tab_tomte_brain",
+        "name": "🎅 Charakter holen",
+        "topic": "0_userdata.0.Tomte.Charakter",
+        "attrname": "charakter",
+        "payloadType": "value",
+        "x": 540,
+        "y": 380,
+        "wires": [
+            [
+                "brain_get_auftrag"
+            ]
+        ]
+    },
+    {
+        "id": "brain_get_auftrag",
+        "type": "ioBroker get",
+        "z": "tab_tomte_brain",
+        "name": "📝 Auftrag holen",
+        "topic": "0_userdata.0.Tomte.Auftrag",
+        "attrname": "auftrag",
+        "payloadType": "value",
+        "x": 750,
+        "y": 380,
+        "wires": [
+            [
+                "brain_get_mem"
+            ]
+        ]
+    },
+    {
+        "id": "brain_get_mem",
+        "type": "ioBroker get",
+        "z": "tab_tomte_brain",
+        "name": "🧠 Gedächtnis holen",
+        "topic": "0_userdata.0.Tomte.Gedaechtnis",
+        "attrname": "gedaechtnis",
+        "payloadType": "value",
+        "x": 970,
+        "y": 380,
+        "wires": [
+            [
+                "brain_get_abby"
+            ]
+        ]
+    },
+    {
+        "id": "brain_get_abby",
+        "type": "ioBroker get",
+        "z": "tab_tomte_brain",
+        "name": "💛 Wissen über Abby holen",
+        "topic": "0_userdata.0.Tomte.Wissen_ueber_Abby",
+        "attrname": "abby_wissen",
+        "payloadType": "value",
+        "errOnInvalidState": "nothing",
+        "x": 1210,
+        "y": 380,
+        "wires": [
+            [
+                "brain_llm_prep"
+            ]
+        ]
+    },
+    {
+        "id": "brain_llm_prep",
+        "type": "function",
+        "z": "tab_tomte_brain",
+        "name": "3. KI-Antwort vorbereiten",
+        "func": "const charakter = msg.charakter || 'Du bist Tomte, ein lieber Weihnachtswichtel.';\nconst auftrag = (msg.auftrag || '').trim();\nconst abbyWissen = (msg.abby_wissen || '').trim();\n\nflow.set('abbyWissenCache', abbyWissen);\n\nlet history = [];\ntry { history = JSON.parse(msg.gedaechtnis || '[]'); } catch (e) { history = []; }\n\nlet systemPrompt = charakter;\nif (auftrag) {\n    systemPrompt += `\\n\\nWICHTIGER GEHEIMER AUFTRAG DER ELTERN FÜR DIESES GESPRÄCH: ${auftrag}`;\n}\n\nif (abbyWissen) {\n    systemPrompt += `\\n\\nWAS DU BEREITS AUS FRÜHEREN GESPRÄCHEN ÜBER ABBY WEISST (nutze dieses Wissen ganz natürlich, ohne aufdringlich zu wirken):\\n${abbyWissen}`;\n}\n\nsystemPrompt += `\\n\\nLERN-FUNKTION: Wenn Abby dir im Gespräch etwas Neues und Wichtiges über sich verrät (z. B. Vorlieben, Freunde, Haustiere, Hobbys, Wünsche oder besondere Erlebnisse), hänge ganz am Ende deiner Antwort das geheime Tag [MERKE: kurzer Stichpunkt] an (z. B. [MERKE: Hat eine beste Freundin namens Mia]). Wenn sie nichts Neues über sich erzählt hat, lasse das Tag weg.`;\n\nconst heute = new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });\nlet webInfo = `\\n\\nHeutiges Datum: ${heute}.`;\n\nif (msg.tavilyData && msg.tavilyData.results && msg.tavilyData.results.length > 0) {\n    webInfo += '\\nECHTE LIVE-SUCHERGEBNISSE AUS DEM INTERNET (nutze für aktuelle Fragen zu Sport, Wetter oder Nachrichten AUSSCHLIESSLICH diese Fakten und erfinde NICHTS dazu):';\n    webInfo += '\\n' + msg.tavilyData.results.map(r => `- ${r.title}: ${r.content}`).join('\\n');\n}\nsystemPrompt += webInfo;\n\nconst messages = [{ role: 'system', content: systemPrompt }, ...history, { role: 'user', content: msg.userText }];\n\nmsg.url = 'https://' + 'api.groq' + '.com/openai/v1/chat/completions';\nmsg.headers = {\n    'Authorization': 'Bearer ' + (msg.groq_key || '').trim(),\n    'Content-Type': 'application/json'\n};\nmsg.payload = {\n    model: 'openai/gpt-oss-120b',\n    messages: messages\n};\nmsg.history = history;\nmsg.abbyWissen = abbyWissen;\nreturn msg;",
+        "outputs": 1,
+        "x": 290,
+        "y": 500,
+        "wires": [
+            [
+                "brain_llm_req"
+            ]
+        ]
+    },
+    {
+        "id": "brain_llm_req",
+        "type": "http request",
+        "z": "tab_tomte_brain",
+        "name": "Groq Antwort holen",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 540,
+        "y": 500,
+        "wires": [
+            [
+                "brain_llm_clean"
+            ]
+        ]
+    },
+    {
+        "id": "brain_llm_clean",
+        "type": "function",
+        "z": "tab_tomte_brain",
+        "name": "Antwort & Gedächtnis verarbeiten",
+        "func": "if (!msg.payload || !msg.payload.choices) return null;\nlet reply = msg.payload.choices[0].message.content;\n\nlet msgWissen = null;\nconst merkeMatch = reply.match(/\\[MERKE:\\s*([^\\]]+)\\]/i);\nif (merkeMatch && merkeMatch[1]) {\n    const neuerFakt = merkeMatch[1].replace(/^[-•*]\\s*/, '').trim();\n    if (neuerFakt.length > 2) {\n        const bisherigesWissen = flow.get('abbyWissenCache') || msg.abbyWissen || '';\n        let liste = bisherigesWissen.split('\\n').map(z => z.trim()).filter(z => z.length > 1);\n        if (!liste.some(eintrag => eintrag.toLowerCase().includes(neuerFakt.toLowerCase()))) {\n            liste.push('- ' + neuerFakt);\n            if (liste.length > 25) liste = liste.slice(liste.length - 25);\n            msgWissen = { payload: liste.join('\\n') };\n        }\n    }\n}\n\nlet history = msg.history || [];\nhistory.push({ role: 'user', content: msg.userText });\nhistory.push({ role: 'assistant', content: reply });\nif (history.length > 6) history = history.slice(history.length - 6);\n\nconst cleanSpeech = reply.replace(/\\[.*?\\]/g, '').replace(/[^\\wäöüÄÖÜß .,!?-]/g, ' ').replace(/\\s+/g, ' ').trim();\n\nlet msgMem = { payload: JSON.stringify(history) };\nmsg.payload = cleanSpeech;\nreturn [msg, msgMem, msgWissen];",
+        "outputs": 3,
+        "x": 810,
+        "y": 500,
+        "wires": [
+            [
+                "link_to_out"
+            ],
+            [
+                "brain_save_mem"
+            ],
+            [
+                "brain_save_abby"
+            ]
+        ]
+    },
+    {
+        "id": "link_to_out",
+        "type": "link out",
+        "z": "tab_tomte_brain",
+        "name": "An Tomte Ausgabe",
+        "mode": "link",
+        "links": [
+            "link_from_brain"
+        ],
+        "x": 1075,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "brain_save_mem",
+        "type": "ioBroker out",
+        "z": "tab_tomte_brain",
+        "name": "💾 Gedächtnis speichern",
+        "topic": "0_userdata.0.Tomte.Gedaechtnis",
+        "ack": "false",
+        "autoCreate": "false",
+        "x": 1130,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "brain_save_abby",
+        "type": "ioBroker out",
+        "z": "tab_tomte_brain",
+        "name": "💛 Wissen über Abby speichern",
+        "topic": "0_userdata.0.Tomte.Wissen_ueber_Abby",
+        "ack": "false",
+        "autoCreate": "false",
+        "x": 1150,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "link_from_brain",
+        "type": "link in",
+        "z": "tab_tomte_out",
+        "name": "Von Tomte Gehirn",
+        "links": [
+            "link_to_out"
+        ],
+        "x": 115,
+        "y": 160,
+        "wires": [
+            [
+                "out_router"
+            ]
+        ]
+    },
+    {
+        "id": "out_router",
+        "type": "function",
+        "z": "tab_tomte_out",
+        "name": "Audio oder Simulation?",
+        "func": "if (msg.silent) {\n    return [null, msg];\n}\nreturn [msg, null];",
+        "outputs": 2,
+        "x": 310,
+        "y": 160,
+        "wires": [
+            [
+                "out_tts_exec"
+            ],
+            [
+                "out_sim_res"
+            ]
+        ]
+    },
+    {
+        "id": "out_tts_exec",
+        "type": "exec",
+        "z": "tab_tomte_out",
+        "command": "/usr/local/bin/edge-tts --voice de-DE-AmalaNeural --pitch=+25Hz --text \"",
+        "addpay": "payload",
+        "append": "\" --write-media /tmp/wichtel.mp3 && ffmpeg -y -i /tmp/wichtel.mp3 -af \"volume=0.7\" -ar 24000 -ac 1 -sample_fmt s16 /tmp/wichtel.wav",
+        "useSpawn": "false",
+        "timer": "15",
+        "winHide": false,
+        "oldrc": false,
+        "name": "4. Tomte-Stimme erzeugen (WAV)",
+        "x": 600,
+        "y": 120,
+        "wires": [
+            [
+                "out_read_wav"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "out_read_wav",
+        "type": "file in",
+        "z": "tab_tomte_out",
+        "name": "wichtel.wav laden",
+        "filename": "/tmp/wichtel.wav",
+        "filenameType": "str",
+        "format": "",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 860,
+        "y": 120,
+        "wires": [
+            [
+                "out_esp_res"
+            ]
+        ]
+    },
+    {
+        "id": "out_esp_res",
+        "type": "http response",
+        "z": "tab_tomte_out",
+        "name": "Zurück an ESP32",
+        "statusCode": "200",
+        "headers": {
+            "Content-Type": "audio/wav"
+        },
+        "x": 1080,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "out_sim_res",
+        "type": "http response",
+        "z": "tab_tomte_out",
+        "name": "Text-Antwort an Webhook",
+        "statusCode": "200",
+        "headers": {
+            "Content-Type": "text/plain; charset=utf-8"
+        },
+        "x": 580,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "alarm_tick",
+        "type": "inject",
+        "z": "tab_tomte_cal",
+        "name": "Wochenplan prüfen",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "*/1 0-23 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 100,
+        "wires": [
+            [
+                "alarm_get_plan"
+            ]
+        ]
+    },
+    {
+        "id": "alarm_get_plan",
+        "type": "ioBroker get",
+        "z": "tab_tomte_cal",
+        "name": "⏰ Zeitplan holen",
+        "topic": "0_userdata.0.Tomte.Zeitplan",
+        "attrname": "payload",
+        "payloadType": "value",
+        "x": 380,
+        "y": 100,
+        "wires": [
+            [
+                "alarm_check_fn"
+            ]
+        ]
+    },
+    {
+        "id": "alarm_check_fn",
+        "type": "function",
+        "z": "tab_tomte_cal",
+        "name": "Zeitplan auswerten",
+        "func": "const plan = msg.payload || '';\nconst jetzt = new Date();\nconst tage = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];\nconst heute = tage[jetzt.getDay()];\nconst uhrzeit = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });\nconst key = heute + '_' + uhrzeit;\nif (context.get('lastTrigger') === key) return null;\nfor (let zeile of plan.split('\\n')) {\n    zeile = zeile.trim();\n    if (!zeile || zeile.startsWith('//')) continue;\n    const teile = zeile.split('|');\n    if (teile.length < 3) continue;\n    const tageStr = teile[0].trim();\n    const zeitStr = teile[1].trim();\n    const nachricht = teile[2].trim();\n    const tagPasst = (tageStr === '*' || tageStr.split(',').map(t => t.trim()).includes(heute));\n    if (tagPasst && zeitStr === uhrzeit) {\n        context.set('lastTrigger', key);\n        msg.payload = nachricht.replace(/[^\\wäöüÄÖÜß .,!?-]/g, ' ').trim();\n        return msg;\n    }\n}\nreturn null;",
+        "outputs": 1,
+        "x": 610,
+        "y": 100,
+        "wires": [
+            [
+                "link_to_postbox"
+            ]
+        ]
+    },
+    {
+        "id": "einmal_tick",
+        "type": "inject",
+        "z": "tab_tomte_cal",
+        "name": "Einmal-Termine prüfen",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "*/1 0-23 * * *",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 160,
+        "y": 200,
+        "wires": [
+            [
+                "einmal_get"
+            ]
+        ]
+    },
+    {
+        "id": "einmal_get",
+        "type": "ioBroker get",
+        "z": "tab_tomte_cal",
+        "name": "📅 Einmal-Termine holen",
+        "topic": "0_userdata.0.Tomte.Einmal_Termine",
+        "attrname": "payload",
+        "payloadType": "value",
+        "x": 400,
+        "y": 200,
+        "wires": [
+            [
+                "einmal_check"
+            ]
+        ]
+    },
+    {
+        "id": "einmal_check",
+        "type": "function",
+        "z": "tab_tomte_cal",
+        "name": "Prüfen & Zeile löschen",
+        "func": "const plan = msg.payload || '';\nif (!plan.trim()) return [null, null];\nconst jetzt = new Date();\nconst heute = jetzt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });\nconst uhrzeit = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });\nlet gefundeneNachricht = null;\nlet restlicheZeilen = [];\nfor (let zeile of plan.split('\\n')) {\n    const clean = zeile.trim();\n    if (!clean) continue;\n    if (clean.startsWith('//')) { restlicheZeilen.push(zeile); continue; }\n    const teile = clean.split('|');\n    if (teile.length >= 3 && teile[0].trim() === heute && teile[1].trim() === uhrzeit && !gefundeneNachricht) {\n        gefundeneNachricht = teile[2].trim().replace(/[^\\wäöüÄÖÜß .,!?-]/g, ' ').trim();\n    } else {\n        restlicheZeilen.push(zeile);\n    }\n}\nif (gefundeneNachricht) {\n    return [{ payload: gefundeneNachricht }, { payload: restlicheZeilen.join('\\n') }];\n}\nreturn [null, null];",
+        "outputs": 2,
+        "x": 640,
+        "y": 200,
+        "wires": [
+            [
+                "link_to_postbox"
+            ],
+            [
+                "g_cal_save"
+            ]
+        ]
+    },
+    {
+        "id": "link_to_postbox",
+        "type": "link out",
+        "z": "tab_tomte_cal",
+        "name": "An Tomte Briefkasten",
+        "mode": "link",
+        "links": [
+            "link_from_cal"
+        ],
+        "x": 915,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "g_post_in",
+        "type": "http in",
+        "z": "tab_tomte_cal",
+        "name": "GET /google_post",
+        "url": "/google_post",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 500,
+        "wires": [
+            [
+                "g_post_ok",
+                "g_post_get_key"
+            ]
+        ]
+    },
+    {
+        "id": "g_post_ok",
+        "type": "http response",
+        "z": "tab_tomte_cal",
+        "name": "200 OK Handy",
+        "statusCode": "200",
+        "headers": {},
+        "x": 370,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "g_post_get_key",
+        "type": "ioBroker get",
+        "z": "tab_tomte_cal",
+        "name": "🔑 Groq Key holen",
+        "topic": "0_userdata.0.Tomte.Groq_Key",
+        "attrname": "groq_key",
+        "payloadType": "value",
+        "x": 380,
+        "y": 520,
+        "wires": [
+            [
+                "g_post_prep"
+            ]
+        ]
+    },
+    {
+        "id": "g_post_prep",
+        "type": "function",
+        "z": "tab_tomte_cal",
+        "name": "Wichtelpost formulieren",
+        "func": "const rohText = (msg.req.query && msg.req.query.text) ? msg.req.query.text.trim() : '';\nif (!rohText) return null;\nmsg.url = 'https://' + 'api.groq' + '.com/openai/v1/chat/completions';\nmsg.headers = { 'Authorization': 'Bearer ' + (msg.groq_key || '').trim(), 'Content-Type': 'application/json' };\nmsg.payload = {\n    model: 'openai/gpt-oss-120b',\n    messages: [\n        { role: 'system', content: 'Du bist Tomte, ein fröhlicher Weihnachtswichtel bei Abby (9 Jahre). Formuliere aus dem folgenden Hinweis der Eltern eine kurze, herzliche Briefkasten-Nachricht in 1-2 Sätzen (ohne Emojis oder Sonderzeichen).' },\n        { role: 'user', content: rohText }\n    ]\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 610,
+        "y": 520,
+        "wires": [
+            [
+                "g_post_llm"
+            ]
+        ]
+    },
+    {
+        "id": "g_post_llm",
+        "type": "http request",
+        "z": "tab_tomte_cal",
+        "name": "Groq Wichtelpost",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 840,
+        "y": 520,
+        "wires": [
+            [
+                "g_post_clean"
+            ]
+        ]
+    },
+    {
+        "id": "g_post_clean",
+        "type": "function",
+        "z": "tab_tomte_cal",
+        "name": "Text säubern",
+        "func": "if (!msg.payload || !msg.payload.choices) return null;\nlet reply = msg.payload.choices[0].message.content;\nmsg.payload = reply.replace(/[^\\wäöüÄÖÜß .,!?-]/g, ' ').replace(/\\s+/g, ' ').trim();\nreturn msg;",
+        "outputs": 1,
+        "x": 1040,
+        "y": 520,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "g_cal_in",
+        "type": "http in",
+        "z": "tab_tomte_cal",
+        "name": "GET /google_kalender",
+        "url": "/google_kalender",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 160,
+        "y": 780,
+        "wires": [
+            [
+                "g_cal_ok",
+                "g_cal_get_key"
+            ]
+        ]
+    },
+    {
+        "id": "g_cal_ok",
+        "type": "http response",
+        "z": "tab_tomte_cal",
+        "name": "200 OK Handy",
+        "statusCode": "200",
+        "headers": {},
+        "x": 380,
+        "y": 740,
+        "wires": []
+    },
+    {
+        "id": "g_cal_get_key",
+        "type": "ioBroker get",
+        "z": "tab_tomte_cal",
+        "name": "🔑 Groq Key holen",
+        "topic": "0_userdata.0.Tomte.Groq_Key",
+        "attrname": "groq_key",
+        "payloadType": "value",
+        "x": 390,
+        "y": 800,
+        "wires": [
+            [
+                "g_cal_get_old"
+            ]
+        ]
+    },
+    {
+        "id": "g_cal_get_old",
+        "type": "ioBroker get",
+        "z": "tab_tomte_cal",
+        "name": "📅 Einmal-Termine holen",
+        "topic": "0_userdata.0.Tomte.Einmal_Termine",
+        "attrname": "alte_termine",
+        "payloadType": "value",
+        "x": 620,
+        "y": 800,
+        "wires": [
+            [
+                "g_cal_prep"
+            ]
+        ]
+    },
+    {
+        "id": "g_cal_prep",
+        "type": "function",
+        "z": "tab_tomte_cal",
+        "name": "Termin-Prompt bauen",
+        "func": "const rohText = (msg.req.query && msg.req.query.text) ? msg.req.query.text.trim() : '';\nif (!rohText) return null;\nconst jetzt = new Date();\nconst heuteDatum = jetzt.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });\nconst wochentag = jetzt.toLocaleDateString('de-DE', { weekday: 'long' });\nmsg.url = 'https://' + 'api.groq' + '.com/openai/v1/chat/completions';\nmsg.headers = { 'Authorization': 'Bearer ' + (msg.groq_key || '').trim(), 'Content-Type': 'application/json' };\nmsg.payload = {\n    model: 'openai/gpt-oss-120b',\n    messages: [\n        { role: 'system', content: `Heute ist ${wochentag}, der ${heuteDatum}. Wandle den diktierten Termin in EXAKT eine Zeile im Format TT.MM.JJJJ | HH:MM | Freundliche Wichtel-Erinnerung für Abby (9 Jahre) um. Beispiel: 19.12.2026 | 17:00 | Hej Abby, vergiss nicht deine Reitstunde! Gib NUR diese eine Zeile ohne weitere Zeichen zurück.` },\n        { role: 'user', content: rohText }\n    ]\n};\nreturn msg;",
+        "outputs": 1,
+        "x": 860,
+        "y": 800,
+        "wires": [
+            [
+                "g_cal_llm"
+            ]
+        ]
+    },
+    {
+        "id": "g_cal_llm",
+        "type": "http request",
+        "z": "tab_tomte_cal",
+        "name": "Groq Termin-Parser",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1080,
+        "y": 800,
+        "wires": [
+            [
+                "g_cal_append"
+            ]
+        ]
+    },
+    {
+        "id": "g_cal_append",
+        "type": "function",
+        "z": "tab_tomte_cal",
+        "name": "An Tabelle anhängen",
+        "func": "if (!msg.payload || !msg.payload.choices) return null;\nconst neueZeile = msg.payload.choices[0].message.content.trim();\nconst alt = (msg.alte_termine || '').trim();\nmsg.payload = alt ? (alt + '\\n' + neueZeile) : neueZeile;\nreturn msg;",
+        "outputs": 1,
+        "x": 1290,
+        "y": 800,
+        "wires": [
+            [
+                "g_cal_save"
+            ]
+        ]
+    },
+    {
+        "id": "g_cal_save",
+        "type": "ioBroker out",
+        "z": "tab_tomte_cal",
+        "name": "💾 Einmal-Termine speichern",
+        "topic": "0_userdata.0.Tomte.Einmal_Termine",
+        "ack": "false",
+        "autoCreate": "false",
+        "x": 1590,
+        "y": 800,
+        "wires": []
+    },
+    {
+        "id": "link_from_cal",
+        "type": "link in",
+        "z": "tab_tomte_post",
+        "name": "Von Kalender & Wecker",
+        "links": [
+            "link_to_postbox"
+        ],
+        "x": 115,
+        "y": 120,
+        "wires": [
+            [
+                "alarm_exec_tts"
+            ]
+        ]
+    },
+    {
+        "id": "alarm_exec_tts",
+        "type": "exec",
+        "z": "tab_tomte_post",
+        "command": "ffmpeg -y -i /opt/iobroker/iobroker-data/glocke.mp3 -af \"volume=0.7\" -ar 24000 -ac 1 -sample_fmt s16 /tmp/alarm_ton.wav && /usr/local/bin/edge-tts --voice de-DE-AmalaNeural --pitch=+25Hz --text \"",
+        "addpay": "payload",
+        "append": "\" --write-media /tmp/alarm.mp3 && ffmpeg -y -i /tmp/alarm.mp3 -af \"atrim=start=0.04,asetpts=PTS-STARTPTS,volume=0.7,afade=t=in:st=0:d=0.04\" -ar 24000 -ac 1 -sample_fmt s16 /tmp/alarm_text.wav",
+        "useSpawn": "false",
+        "timer": "",
+        "winHide": false,
+        "oldrc": false,
+        "name": "Alarm-MP3 & Text bauen",
+        "x": 350,
+        "y": 120,
+        "wires": [
+            [
+                "alarm_notify_esp"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "alarm_notify_esp",
+        "type": "http request",
+        "z": "tab_tomte_post",
+        "name": "ESP32 Alarm senden",
+        "method": "GET",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://DEINE_ESP32_IP/alarm",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 610,
+        "y": 120,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "alarm_in_ton",
+        "type": "http in",
+        "z": "tab_tomte_post",
+        "name": "GET /alarm_ton",
+        "url": "/alarm_ton",
+        "method": "get",
+        "upload": false,
+        "swaggerDoc": "",
+        "x": 160,
+        "y": 240,
+        "wires": [
+            [
+                "alarm_read_ton"
+            ]
+        ]
+    },
+    {
+        "id": "alarm_read_ton",
+        "type": "file in",
+        "z": "tab_tomte_post",
+        "name": "alarm_ton.wav laden",
+        "filename": "/tmp/alarm_ton.wav",
+        "filenameType": "str",
+        "format": "",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 380,
+        "y": 240,
+        "wires": [
+            [
+                "alarm_out_ton"
+            ]
+        ]
+    },
+    {
+        "id": "alarm_out_ton",
+        "type": "http response",
+        "z": "tab_tomte_post",
+        "name": "Ton an ESP32",
+        "statusCode": "200",
+        "headers": {
+            "Content-Type": "audio/wav"
+        },
+        "x": 600,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "alarm_in_text",
+        "type": "http in",
+        "z": "tab_tomte_post",
+        "name": "GET /alarm_text",
+        "url": "/alarm_text",
+        "method": "get",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 160,
+        "y": 320,
+        "wires": [
+            [
+                "alarm_read_text"
+            ]
+        ]
+    },
+    {
+        "id": "alarm_read_text",
+        "type": "file in",
+        "z": "tab_tomte_post",
+        "name": "alarm_text.wav laden",
+        "filename": "/tmp/alarm_text.wav",
+        "filenameType": "str",
+        "format": "",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 380,
+        "y": 320,
+        "wires": [
+            [
+                "alarm_out_text"
+            ]
+        ]
+    },
+    {
+        "id": "alarm_out_text",
+        "type": "http response",
+        "z": "tab_tomte_post",
+        "name": "Text an ESP32",
+        "statusCode": "200",
+        "headers": {
+            "Content-Type": "audio/wav"
+        },
+        "x": 600,
+        "y": 320,
+        "wires": []
+    }
+]
