@@ -1,44 +1,78 @@
-# 📋 Alltag mit Tomte: Aufgabensteuerung & Auto-Reset
+# 🪄 Aufgabensteuerung & Alltags-Tipps für Eltern
 
-Über den ioBroker-Datenpunkt **`0_userdata.0.Tomte.Auftrag`** kannst du Tomte jederzeit wie über einen geheimen Zettel eine aktuelle Aufgabe oder Erinnerung für Abby zustecken (z. B. Zähneputzen, Zimmer aufräumen oder Hausaufgaben).
-
----
-
-## 1. Ablauf im Alltag (Standard-Verhalten)
-
-1. **Aufgabe eintragen:**
-   Öffne im ioBroker (oder auf dem Handy in deiner Smart-Home-App) das Objekt **`0_userdata.0.Tomte.Auftrag`** und trage dort einen kurzen Hinweis ein.
-2. **Tomte baut den Hinweis ins Gespräch ein:**
-   Sobald Abby das nächste Mal mit Tomte spricht, liest Node-RED den Datenpunkt aus und hängt ihn im Hintergrund an Tomtes System-Prompt an. Tomte verpackt die Erinnerung daraufhin spielerisch in seine nächste Antwort.
-3. **Erinnerung bleibt aktiv, bis sie gelöscht wird:**
-   Solange Text im Datenpunkt steht, behält Tomte das Thema im Hinterkopf und hakt bei Bedarf freundlich nach.
-4. **Aufgabe wieder leeren:**
-   Sobald die Aufgabe erledigt ist, löschst du den Inhalt von **`0_userdata.0.Tomte.Auftrag`** wieder heraus. Ist das Feld leer, plaudert Tomte wieder ganz normal.
-
-### 💡 Tipps für gute Formulierungen
-Statt strenger Befehle (*„Sag ihr, sie soll sofort...“*) funktionieren kleine Wichtel-Geschichten am besten:
-* **Zähneputzen:** *„Erzähle Abby, dass Nissy gerade ihre winzige Wichtel-Zahnbürste gesucht hat, und frage Abby spielerisch, ob sie ihre Zähne heute schon geputzt hat.“*
-* **Zimmer aufräumen:** *„Erwähne nebenbei, dass du nachts fast über ein Spielzeug auf dem Boden gestolpert wärst, und frage freundlich, ob ihr gemeinsam ein bisschen Ordnung zaubern wollt.“*
-* **Hausaufgaben:** *„Frage Abby neugierig, ob sie heute schon ihre Hausaufgaben geschafft hat, weil Opa-Wichtel gerade ganz fleißig an seinen Wichtel-Büchern sitzt.“*
+Damit Tomte im Kinderzimmer nicht nur Geschichten erzählt, sondern dich im Alltag spielerisch unterstützt (z. B. beim Zähneputzen, Aufräumen oder Erinnern an Termine), stehen dir im ioBroker und per Smartphone verschiedene Werkzeuge zur Verfügung.
 
 ---
 
-## 2. Optionales Add-on: „Selbstleerende Aufgaben“ (Einmal-Hinweis)
+## 1. Spontane Tagesaufträge (`0_userdata.0.Tomte.Auftrag`)
 
-Wenn du möchtest, dass Tomte einen Auftrag **genau einmal** im nächsten Gespräch anspricht und sich der Datenpunkt **`0_userdata.0.Tomte.Auftrag`** danach **automatisch selbst wieder leert**, kannst du in Node-RED diesen kleinen Baustein ergänzen:
+Wenn du unter `0_userdata.0.Tomte.Auftrag` einen Satz einträgst (z. B. *„Abby soll heute unbedingt ihre Musikmappe für morgen einpacken“*), baut Tomte diesen Hinweis unauffällig und charmant in das **nächste Gespräch** ein.
 
-### Einrichtung in Node-RED (in 30 Sekunden)
-1. Ziehe aus der linken Leiste (Kategorie *ioBroker*) einen hellblauen **`ioBroker out`**-Baustein auf deine Arbeitsfläche.
-2. Verbinde seinen Eingang mit dem Ausgang des gelben Bausteins **`2. Tomte-Prompt bauen`** *(parallel zur Verbindung zu `Groq Tomte-Gehirn`)*.
-3. Ziehe zusätzlich einen orangen **`change`**-Baustein dazwischen (also: `2. Tomte-Prompt bauen` → `change` → `ioBroker out`):
-   * **Im `change`-Baustein:**
-     * **Name:** `🧹 Auftrag leeren`
-     * **Regel:** `Setzen (Set)` → `msg.payload` auf einen **leeren Text (`""`, Typ `string`)** setzen.
-   * **Im `ioBroker out`-Baustein:**
-     * **Topic:** `0_userdata.0.Tomte.Auftrag`
-     * **Type:** **`value`** *(damit der Datenpunkt auf leer gesetzt wird)*
-     * **Auto create:** Haken **rausnehmen**
-4. Klicke oben rechts auf **Übernehmen (Deploy)**.
+### Automatisches Zurücksetzen nach dem Gespräch (optional)
+Damit Tomte denselben Auftrag nicht bei jedem weiteren Knopfdruck wiederholt, kannst du den Datenpunkt nach einem Gespräch automatisch leeren lassen:
+* **Per ioBroker Blockly / JavaScript:** Überwache `0_userdata.0.Tomte.Gedaechtnis` auf Aktualisierung (`on({id: '0_userdata.0.Tomte.Gedaechtnis'})`). Sobald sich das Gedächtnis ändert, prüfst du, ob `Auftrag` gefüllt war, und setzt ihn mit einer Verzögerung von 10 Sekunden wieder auf `""`.
+* **Per Zeitplan (Nacht-Reset):** Setze `0_userdata.0.Tomte.Auftrag` täglich um `23:59 Uhr` per Cron-Job automatisch auf leer.
 
-### Wirkung im Alltag
-Sobald Tomte deine Nachricht einmal in seinen Prompt übernommen hat, wird das Feld `0_userdata.0.Tomte.Auftrag` im selben Moment wieder geleert – Tomte spricht das Thema also einmalig an und vergisst den Auftrag danach automatisch.
+---
+
+## 2. Wiederkehrender Wochen-Zeitplan (`0_userdata.0.Tomte.Zeitplan`)
+
+Für feste Rituale (Aufstehen, Zähneputzen, Schlafenszeit) nutzt Tomte den Briefkasten-Wecker. Trage die Regeln zeilenweise im Format `Wochentag | HH:MM | Nachricht` ein:
+
+```text
+// Format: Tag | Uhrzeit | Wichtel-Ansage (Zeilen mit // werden ignoriert)
+Mo,Di,Mi,Do,Fr | 07:15 | Guten Morgen Abby! Zeit zum Aufstehen und Zähneputzen.
+Mo,Di,Mi,Do,Fr | 19:30 | Hej Abby, mein Lagerfeuer wird langsam müde. Mach dich bitte bettfertig!
+Sa,So | 09:00 | Ein wunderschönes Wochenende! Hast du schon gefrühstückt?
+* | 18:00 | Kurzer Check: Ist der Schulranzen für morgen schon gepackt?
+```
+
+* **Erlaubte Tageskürzel:** `Mo`, `Di`, `Mi`, `Do`, `Fr`, `Sa`, `So` (mehrere mit Komma trennen) oder `*` für jeden Tag.
+
+---
+
+## 3. Selbstlöschende Einzeltermine (`0_userdata.0.Tomte.Einmal_Termine`)
+
+Für einmalige Ereignisse (Arzttermin, Kindergeburtstag, Oma kommt zu Besuch) nutzt du das Format `TT.MM.JJJJ | HH:MM | Nachricht`:
+
+```text
+27.12.2026 | 15:00 | Hej Abby, in einer Stunde kommt Oma zu Besuch!
+04.01.2027 | 16:30 | Vergiss nicht deine Reitsachen, gleich geht es los zum Stall!
+```
+
+* Sobald die Uhrzeit erreicht ist, löst Tomte den Briefkasten-Alarm aus und **löscht die erledigte Zeile automatisch** aus dem Datenpunkt.
+
+---
+
+## 4. Steuerung per Smartphone-Sprachbefehl (Google Assistant / Apple Kurzbefehle)
+
+Über zwei eingebaute Node-RED-Webhooks kannst du Tomte direkt vom Handy aus füttern, ohne den ioBroker öffnen zu müssen:
+
+### A) Spontane Briefkasten-Post senden (`GET /google_post`)
+Rufe per Kurzbefehl oder HTTP-Request folgende URL auf (den Parameter `text` URL-kodiert übergeben):
+```text
+http://<IOBROKER-IP>:1880/google_post?text=Sag Abby bitte, dass es gleich Pfannkuchen gibt
+```
+* **Was passiert:** Groq formuliert deinen knappen Hinweis automatisch in eine herzliche Wichtel-Botschaft um, erzeugt die Audiodatei und lässt sofort den Briefkasten am Wichtelhaus regenbogenfarben pulsieren.
+
+### B) Einzeltermin per Sprache diktieren (`GET /google_kalender`)
+```text
+http://<IOBROKER-IP>:1880/google_kalender?text=Erinnere Abby morgen um 16 Uhr ans Klavierüben
+```
+* **Was passiert:** Die KI rechnet relative Angaben wie *„morgen“* oder *„am Freitag“* anhand des aktuellen Datums in das exakte Format `TT.MM.JJJJ | HH:MM | Nachricht` um und hängt den Termin automatisch an `Einmal_Termine` an.
+
+---
+
+## 5. Langzeit-Gedächtnis pflegen (`0_userdata.0.Tomte.Wissen_ueber_Abby`)
+
+Während Tomte spricht, speichert er neue Fakten über das Kind selbstständig als Stichpunktliste (maximal 25 Einträge) in diesem Datenpunkt.
+* **Eltern-Tipp:** Du kannst hier jederzeit selbst Stichpunkte ergänzen (z. B. `- Hat bald Geburtstag am 14. Mai` oder `- Hat gerade ihr Seepferdchen geschafft`) oder veraltete Einträge löschen – Tomte baut diese Infos beim nächsten Gespräch ganz natürlich mit ein.
+
+---
+
+## 6. Stiller Test-Modus (`GET /simulate`)
+
+Um neue Charakter-Beschreibungen, Tagesaufträge oder die Lern-Funktion zu testen, ohne dass die Box im Kinderzimmer aufwacht oder einen Ton von sich gibt, rufe im Browser auf:
+```text
+http://<IOBROKER-IP>:1880/simulate?text=Hallo Tomte, wie geht es dir?
+```

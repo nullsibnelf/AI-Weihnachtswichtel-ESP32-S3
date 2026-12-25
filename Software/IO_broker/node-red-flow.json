@@ -1,337 +1,70 @@
-[
-    {
-        "id": "217eb78dc1370452",
-        "type": "tab",
-        "label": "Tomte Wichtel AI",
-        "disabled": false,
-        "info": "",
-        "env": []
-    },
-    {
-        "id": "tomte_in",
-        "type": "http in",
-        "z": "217eb78dc1370452",
-        "name": "ESP32 Audio Eingang",
-        "url": "/talk",
-        "method": "post",
-        "upload": true,
-        "swaggerDoc": "",
-        "x": 1120,
-        "y": 560,
-        "wires": [["tomte_get_key"]]
-    },
-    {
-        "id": "tomte_get_key",
-        "type": "ioBroker get",
-        "z": "217eb78dc1370452",
-        "name": "🔑 Groq Key holen",
-        "topic": "0_userdata.0.Tomte.Groq_Key",
-        "attrname": "groq_key",
-        "payloadType": "value",
-        "x": 1350,
-        "y": 560,
-        "wires": [["tomte_get_char"]]
-    },
-    {
-        "id": "tomte_get_char",
-        "type": "ioBroker get",
-        "z": "217eb78dc1370452",
-        "name": "🧙 Tomte Charakter holen",
-        "topic": "0_userdata.0.Tomte.Charakter",
-        "attrname": "wichtel_prompt",
-        "payloadType": "value",
-        "x": 1590,
-        "y": 560,
-        "wires": [["tomte_get_task"]]
-    },
-    {
-        "id": "tomte_get_task",
-        "type": "ioBroker get",
-        "z": "217eb78dc1370452",
-        "name": "📋 Tagesauftrag holen",
-        "topic": "0_userdata.0.Tomte.Auftrag",
-        "attrname": "auftrag",
-        "payloadType": "value",
-        "x": 1830,
-        "y": 560,
-        "wires": [["tomte_prep_stt"]]
-    },
-    {
-        "id": "tomte_prep_stt",
-        "type": "function",
-        "z": "217eb78dc1370452",
-        "name": "1. Audio für Groq vorbereiten",
-        "func": "const file = msg.req.files[0];\nmsg.url = 'https://' + 'api.groq' + '.com/openai/v1/audio/transcriptions';\nmsg.headers = {\n    'Authorization': 'Bearer ' + (msg.groq_key || '').trim(),\n    'Content-Type': 'multipart/form-data'\n};\nmsg.payload = {\n    file: {\n        value: file.buffer,\n        options: {\n            filename: 'voice.wav',\n            contentType: 'audio/wav'\n        }\n    },\n    model: 'whisper-large-v3-turbo',\n    language: 'de'\n};\nreturn msg;",
-        "outputs": 1,
-        "x": 1160,
-        "y": 660,
-        "wires": [["tomte_http_stt"]]
-    },
-    {
-        "id": "tomte_http_stt",
-        "type": "http request",
-        "z": "217eb78dc1370452",
-        "name": "Groq Spracherkennung",
-        "method": "POST",
-        "ret": "obj",
-        "paytoqs": "ignore",
-        "url": "",
-        "tls": "",
-        "persist": false,
-        "proxy": "",
-        "insecureHTTPParser": false,
-        "authType": "",
-        "senderr": false,
-        "headers": [],
-        "x": 1430,
-        "y": 660,
-        "wires": [["tomte_prep_llm"]]
-    },
-    {
-        "id": "tomte_prep_llm",
-        "type": "function",
-        "z": "217eb78dc1370452",
-        "name": "2. Tomte-Prompt bauen",
-        "func": "const userText = (msg.payload && msg.payload.text) ? msg.payload.text : 'Hallo Tomte!';\nmsg.lastUserText = userText;\nmsg.url = 'https://' + 'api.groq' + '.com/openai/v1/chat/completions';\n\nconst fallbackPrompt = 'Du bist Tomte, ein kleiner, freundlicher Weihnachtswichtel bei Abby (9 Jahre, liebt Pferde). Antworte kurz und kindgerecht in maximal 2 Sätzen. Starte Gespräche kurz mit Hej Abby!';\nlet rawCharakter = (msg.wichtel_prompt && msg.wichtel_prompt.trim().length > 0) ? msg.wichtel_prompt : fallbackPrompt;\n\nconst grundCharakter = rawCharakter\n    .replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')\n    .replace(/^\\s*\\/\\/.*$/gm, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n\nconst tagesAuftrag = (msg.auftrag && msg.auftrag.trim().length > 0) ? ' WICHTIGER AKTUELLER AUFTRAG: ' + msg.auftrag.trim() : '';\n\nlet history = flow.get('tomte_history') || [];\nlet messages = [{ role: 'system', content: grundCharakter + tagesAuftrag }];\nmessages = messages.concat(history);\nmessages.push({ role: 'user', content: userText });\n\ndelete msg.statusCode;\ndelete msg.responseUrl;\n\nmsg.headers = {\n    'Authorization': 'Bearer ' + (msg.groq_key || '').trim(),\n    'Content-Type': 'application/json'\n};\nmsg.payload = {\n    model: 'openai/gpt-oss-120b',\n    messages: messages\n};\nreturn msg;",
-        "outputs": 1,
-        "x": 1150,
-        "y": 760,
-        "wires": [["tomte_http_llm"]]
-    },
-    {
-        "id": "tomte_http_llm",
-        "type": "http request",
-        "z": "217eb78dc1370452",
-        "name": "Groq Tomte-Gehirn",
-        "method": "POST",
-        "ret": "obj",
-        "paytoqs": "ignore",
-        "url": "",
-        "tls": "",
-        "persist": false,
-        "proxy": "",
-        "insecureHTTPParser": false,
-        "authType": "",
-        "senderr": false,
-        "headers": [],
-        "x": 1420,
-        "y": 760,
-        "wires": [["tomte_prep_tts"]]
-    },
-    {
-        "id": "tomte_prep_tts",
-        "type": "function",
-        "z": "217eb78dc1370452",
-        "name": "3. Text säubern & SmartHome",
-        "func": "if (!msg.payload || !msg.payload.choices) {\n    return [null, null, null, null];\n}\nlet reply = msg.payload.choices[0].message.content;\n\nlet lightAction = null;\nlet blindAction = null;\nlet musicAction = null;\n\nif (reply.includes('[LICHT_AN]')) { lightAction = true; reply = reply.replace(/\\[LICHT_AN\\]/g, ''); }\nif (reply.includes('[LICHT_AUS]')) { lightAction = false; reply = reply.replace(/\\[LICHT_AUS\\]/g, ''); }\nif (reply.includes('[ROLLO_HOCH]')) { blindAction = 100; reply = reply.replace(/\\[ROLLO_HOCH\\]/g, ''); }\nif (reply.includes('[ROLLO_RUNTER]')) { blindAction = 0; reply = reply.replace(/\\[ROLLO_RUNTER\\]/g, ''); }\nif (reply.includes('[MUSIK_AN]')) { musicAction = true; reply = reply.replace(/\\[MUSIK_AN\\]/g, ''); }\nif (reply.includes('[MUSIK_AUS]')) { musicAction = false; reply = reply.replace(/\\[MUSIK_AUS\\]/g, ''); }\n\nreply = reply.replace(/[^\\wäöüÄÖÜß .,!?-]/g, ' ').replace(/\\s+/g, ' ').trim();\n\nlet history = flow.get('tomte_history') || [];\nhistory.push({ role: 'user', content: msg.lastUserText });\nhistory.push({ role: 'assistant', content: reply });\nif (history.length > 6) {\n    history = history.slice(history.length - 6);\n}\nflow.set('tomte_history', history);\n\nreturn [\n    { payload: reply },\n    (lightAction !== null) ? { payload: lightAction } : null,\n    (blindAction !== null) ? { payload: blindAction } : null,\n    (musicAction !== null) ? { payload: musicAction } : null\n];",
-        "outputs": 4,
-        "x": 1170,
-        "y": 860,
-        "wires": [["tomte_exec_tts"], [], [], []]
-    },
-    {
-        "id": "tomte_exec_tts",
-        "type": "exec",
-        "z": "217eb78dc1370452",
-        "command": "/usr/local/bin/edge-tts --voice de-DE-AmalaNeural --pitch=+25Hz --text \"",
-        "addpay": "payload",
-        "append": "\" --write-media /tmp/wichtel.mp3 && ffmpeg -y -i /tmp/wichtel.mp3 -af \"volume=0.3\" -ar 24000 -ac 1 -sample_fmt s16 /tmp/wichtel.wav",
-        "useSpawn": "false",
-        "timer": "",
-        "winHide": false,
-        "oldrc": false,
-        "name": "4. Tomte-Stimme erzeugen (WAV)",
-        "x": 1480,
-        "y": 840,
-        "wires": [["tomte_read_wav"], [], []]
-    },
-    {
-        "id": "tomte_read_wav",
-        "type": "file in",
-        "z": "217eb78dc1370452",
-        "name": "WAV laden",
-        "filename": "/tmp/wichtel.wav",
-        "filenameType": "str",
-        "format": "",
-        "chunk": false,
-        "sendError": false,
-        "encoding": "none",
-        "allProps": false,
-        "x": 1130,
-        "y": 960,
-        "wires": [["tomte_send_esp"]]
-    },
-    {
-        "id": "tomte_send_esp",
-        "type": "http response",
-        "z": "217eb78dc1370452",
-        "name": "Zurück an ESP32",
-        "statusCode": "200",
-        "headers": {
-            "Content-Type": "audio/wav"
-        },
-        "x": 1400,
-        "y": 960,
-        "wires": []
-    },
-    {
-        "id": "alarm_tick",
-        "type": "inject",
-        "z": "217eb78dc1370452",
-        "name": "Jede Minute prüfen",
-        "props": [{ "p": "payload" }],
-        "repeat": "60",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 0.1,
-        "topic": "",
-        "payload": "",
-        "payloadType": "date",
-        "x": 1130,
-        "y": 1100,
-        "wires": [["alarm_get_plan"]]
-    },
-    {
-        "id": "alarm_get_plan",
-        "type": "ioBroker get",
-        "z": "217eb78dc1370452",
-        "name": "⏰ Zeitplan holen",
-        "topic": "0_userdata.0.Tomte.Zeitplan",
-        "attrname": "payload",
-        "payloadType": "value",
-        "x": 1350,
-        "y": 1100,
-        "wires": [["alarm_check_fn"]]
-    },
-    {
-        "id": "alarm_check_fn",
-        "type": "function",
-        "z": "217eb78dc1370452",
-        "name": "Zeitplan auswerten",
-        "func": "const plan = msg.payload || '';\nconst jetzt = new Date();\nconst tage = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];\nconst heute = tage[jetzt.getDay()];\nconst uhrzeit = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });\n\nconst key = heute + '_' + uhrzeit;\nif (context.get('lastTrigger') === key) return null;\n\nconst zeilen = plan.split('\\n');\nfor (let zeile of zeilen) {\n    zeile = zeile.trim();\n    if (!zeile || zeile.startsWith('//')) continue;\n\n    const teile = zeile.split('|');\n    if (teile.length < 3) continue;\n\n    const tageStr = teile[0].trim();\n    const zeitStr = teile[1].trim();\n    const nachricht = teile[2].trim();\n\n    const tagPasst = (tageStr === '*' || tageStr.split(',').map(t => t.trim()).includes(heute));\n    if (tagPasst && zeitStr === uhrzeit) {\n        context.set('lastTrigger', key);\n        msg.payload = nachricht.replace(/[^\\wäöüÄÖÜß .,!?-]/g, ' ').trim();\n        return msg;\n    }\n}\nreturn null;",
-        "outputs": 1,
-        "x": 1570,
-        "y": 1100,
-        "wires": [["alarm_exec_tts"]]
-    },
-    {
-        "id": "alarm_exec_tts",
-        "type": "exec",
-        "z": "217eb78dc1370452",
-        "command": "ffmpeg -y -i /opt/iobroker/iobroker-data/files/0_userdata.0/glocke.mp3 -af \"volume=0.3\" -ar 24000 -ac 1 -sample_fmt s16 /tmp/alarm_ton.wav && /usr/local/bin/edge-tts --voice de-DE-AmalaNeural --pitch=+25Hz --text \"",
-        "addpay": "payload",
-        "append": "\" --write-media /tmp/alarm.mp3 && ffmpeg -y -i /tmp/alarm.mp3 -af \"volume=0.3\" -ar 24000 -ac 1 -sample_fmt s16 /tmp/alarm_text.wav",
-        "useSpawn": "false",
-        "timer": "",
-        "winHide": false,
-        "oldrc": false,
-        "name": "Alarm-MP3 & Text bauen",
-        "x": 1820,
-        "y": 1100,
-        "wires": [["alarm_notify_esp"], [], []]
-    },
-    {
-        "id": "alarm_notify_esp",
-        "type": "http request",
-        "z": "217eb78dc1370452",
-        "name": "ESP32 Alarm senden",
-        "method": "GET",
-        "ret": "txt",
-        "paytoqs": "ignore",
-        "url": "http://DEINE_ESP32_IP/alarm",
-        "tls": "",
-        "persist": false,
-        "proxy": "",
-        "insecureHTTPParser": false,
-        "authType": "",
-        "senderr": false,
-        "headers": [],
-        "x": 2080,
-        "y": 1100,
-        "wires": [[]]
-    },
-    {
-        "id": "alarm_in_ton",
-        "type": "http in",
-        "z": "217eb78dc1370452",
-        "name": "GET /alarm_ton",
-        "url": "/alarm_ton",
-        "method": "get",
-        "upload": false,
-        "swaggerDoc": "",
-        "x": 1120,
-        "y": 1200,
-        "wires": [["alarm_read_ton"]]
-    },
-    {
-        "id": "alarm_read_ton",
-        "type": "file in",
-        "z": "217eb78dc1370452",
-        "name": "alarm_ton.wav laden",
-        "filename": "/tmp/alarm_ton.wav",
-        "filenameType": "str",
-        "format": "",
-        "chunk": false,
-        "sendError": false,
-        "encoding": "none",
-        "allProps": false,
-        "x": 1340,
-        "y": 1200,
-        "wires": [["alarm_out_ton"]]
-    },
-    {
-        "id": "alarm_out_ton",
-        "type": "http response",
-        "z": "217eb78dc1370452",
-        "name": "Ton an ESP32",
-        "statusCode": "200",
-        "headers": {
-            "Content-Type": "audio/wav"
-        },
-        "x": 1560,
-        "y": 1200,
-        "wires": []
-    },
-    {
-        "id": "alarm_in_text",
-        "type": "http in",
-        "z": "217eb78dc1370452",
-        "name": "GET /alarm_text",
-        "url": "/alarm_text",
-        "method": "get",
-        "upload": false,
-        "swaggerDoc": "",
-        "x": 1120,
-        "y": 1260,
-        "wires": [["alarm_read_text"]]
-    },
-    {
-        "id": "alarm_read_text",
-        "type": "file in",
-        "z": "217eb78dc1370452",
-        "name": "alarm_text.wav laden",
-        "filename": "/tmp/alarm_text.wav",
-        "filenameType": "str",
-        "format": "",
-        "chunk": false,
-        "sendError": false,
-        "encoding": "none",
-        "allProps": false,
-        "x": 1340,
-        "y": 1260,
-        "wires": [["alarm_out_text"]]
-    },
-    {
-        "id": "alarm_out_text",
-        "type": "http response",
-        "z": "217eb78dc1370452",
-        "name": "Text an ESP32",
-        "statusCode": "200",
-        "headers": {
-            "Content-Type": "audio/wav"
-        },
-        "x": 1560,
-        "y": 1260,
-        "wires": []
-    }
-]
+# ⚙️ Backend-Einrichtung (Raspberry Pi, ioBroker & Node-RED)
+
+Das „Gehirn“ von Tomte läuft komplett lokal auf deinem Raspberry Pi im ioBroker und Node-RED. Während der ESP32 im Kinderzimmer sich nur um Mikrofon, Lautsprecher, LEDs und Display kümmert, übernimmt Node-RED die Spracherkennung, die Live-Websuche, das Langzeit-Gedächtnis und die Terminverwaltung.
+
+---
+
+## 1. Systempakete auf dem Raspberry Pi installieren
+
+Damit Node-RED aus Text eine kindgerechte Wichtelstimme erzeugen und ins passende WAV-Format (24 kHz, 16-Bit Mono) umwandeln kann, werden `ffmpeg` und `edge-tts` benötigt.
+
+Verbinde dich per SSH mit dem Raspberry Pi und installiere beide Pakete:
+
+```bash
+sudo apt update && sudo apt install -y ffmpeg python3-pip
+pip3 install edge-tts --break-system-packages
+```
+
+Prüfe anschließend kurz, ob `edge-tts` unter `/usr/local/bin/edge-tts` liegt:
+```bash
+which edge-tts
+```
+
+*(Hinweis: Lege deine gewünschte Glocken-Sounddatei für den Briefkasten-Wecker unter `/opt/iobroker/iobroker-data/glocke.mp3` ab).*
+
+---
+
+## 2. Datenpunkte im ioBroker anlegen
+
+Alle Einstellungen, API-Keys, Erinnerungen und Termine werden zentral im ioBroker gespeichert, sodass du sie jederzeit bequem per Handy oder PC anpassen kannst.
+
+Lege unter **`0_userdata.0.Tomte`** folgende **8 Datenpunkte** jeweils vom Typ **`Zeichenkette (String)`** an:
+
+| Datenpunkt-Name | Typ | Zweck & Beschreibung |
+| :--- | :--- | :--- |
+| `Groq_Key` | String | Dein kostenloser API-Key von [https://groq.com](https://groq.com) (`gsk_...`) für Whisper & KI-Antworten |
+| `Tavily_Key` | String | Dein kostenloser API-Key von [https://tavily.com](https://tavily.com) (`tvly-...`) für aktuelle Live-Websuchen |
+| `Charakter` | String | Grundpersönlichkeit, Name des Kindes und Verhaltensregeln von Tomte |
+| `Auftrag` | String | Spontaner geheimer Eltern-Auftrag für das nächste Gespräch (z. B. *„Erinnere sie ans Zähneputzen“*) |
+| `Gedaechtnis` | String | Kurzzeit-Gedächtnis: Speichert automatisch die letzten 6 Gesprächsnachrichten als JSON |
+| `Wissen_ueber_Abby` | String | Langzeit-Gedächtnis: Tomte notiert hier über ein geheimes `[MERKE: ...]`-Tag dauerhaft Vorlieben & Erlebnisse |
+| `Zeitplan` | String | Wiederkehrende Wochen-Erinnerungen im Format `Tag \| HH:MM \| Nachricht` |
+| `Einmal_Termine` | String | Selbstlöschende Einzeltermine im Format `TT.MM.JJJJ \| HH:MM \| Nachricht` |
+
+### Beispiel-Vorlage für `Charakter`
+```text
+Du bist Tomte, ein lieber, neugieriger und fröhlicher Weihnachtswichtel (ca. 15 cm groß), der hinter einer kleinen Wichteltür wohnt. Du sprichst mit Abby (9 Jahre). Antworte immer herzlich, kindgerecht, humorvoll und kurz (maximal 2 bis 3 Sätze). Verwende keine Emojis oder Sonderzeichen in deiner Antwort, da dein Text direkt vorgelesen wird.
+```
+
+---
+
+## 3. Aufbau der 5 modularen Node-RED-Flows (`node-red-flow.json`)
+
+Importiere die Datei `Software/IO_broker/node-red-flow.json` über das Node-RED-Menü **`≡` → Importieren**. Damit der Ablauf übersichtlich und leicht erweiterbar bleibt, ist die Logik auf **5 eigene Tabs** aufgeteilt, die über `link in`- und `link out`-Knoten miteinander verbunden sind:
+
+### 1️⃣ Tab: `Tomte - Eingänge` (Sprache & Simulation)
+Dieser Block ist die Eingangstür für alle Anfragen an Tomte. Kommt eine Sprachaufnahme vom ESP32 über `POST /talk` an, speichert Node-RED die WAV-Datei unter `/tmp/input.wav` und lässt sie über **Groq Whisper** in Text umwandeln. Parallel dazu bietet der Endpunkt `GET /simulate?text=...` einen stillen Test-Eingang: Damit lassen sich Gespräche und die Lern-Funktion direkt über den Browser testen, ohne dass die Box im Kinderzimmer aufwacht oder einen Ton abspielt.
+
+### 2️⃣ Tab: `Tomte - Gehirn` (Live-Suche, KI & Langzeit-Gedächtnis)
+Hier entsteht Tomtes eigentliche Antwort. Zuerst prüft eine **Schlüsselwort-Weiche**, ob die Frage aktuelle Informationen erfordert (z. B. *Wetter, heute, gestern, Spiel, Ergebnis, Nachrichten*). Nur dann wird die **Tavily-Websuche** gestartet, um echte Fakten aus dem Internet zu holen – normaler Plausch läuft ohne Verzögerung direkt weiter. Anschließend lädt Node-RED Charakter, Tagesauftrag, Kurzzeit- und Langzeit-Gedächtnis (`Wissen_ueber_Abby`) aus dem ioBroker und fragt das Sprachmodell (**Groq**). Verrät das Kind etwas Neues über sich, hängt Tomte unsichtbar ein `[MERKE: ...]`-Tag an, das automatisch herausgefiltert und dauerhaft in `Wissen_ueber_Abby` gespeichert wird.
+
+### 3️⃣ Tab: `Tomte - Ausgabe` (Stimme & Text-Rückgabe)
+Dieser Block entscheidet anhand des Anfrage-Typs, wie die Antwort ausgeliefert wird. Bei einem normalen Gespräch über die Box wandelt `edge-tts` den gesäuberten Text in eine kindgerechte Wichtelstimme um, `ffmpeg` passt Lautstärke (`volume=0.7`) und Abtastrate (24 kHz) an, und die fertige `/tmp/wichtel.wav` wird zurück an den ESP32 gestreamt. Stammt die Anfrage hingegen vom Test-Webhook (`/simulate`), wird die Audio-Erzeugung übersprungen und die Antwort direkt als Text im Browser angezeigt.
+
+### 4️⃣ Tab: `Tomte - Kalender & Wecker` (Zeitpläne & Smartphone-Webhooks)
+Hier laufen alle zeitgesteuerten Erinnerungen und Eltern-Kurzbefehle zusammen. Zwei minütliche Taktgeber prüfen sowohl den wiederkehrenden Wochen-`Zeitplan` als auch die datumsgebundenen `Einmal_Termine` (ausgelöste Einzeltermine werden dabei automatisch aus der Liste gelöscht). Zusätzlich stehen zwei Webhooks für Smartphone-Sprachassistenten bereit: `GET /google_post?text=...` formuliert spontane Eltern-Hinweise per KI in herzliche Wichtelpost um, während `GET /google_kalender?text=...` diktierte Termine automatisch mit Datum und Uhrzeit in `Einmal_Termine` einträgt.
+
+### 5️⃣ Tab: `Tomte - Briefkasten` (Glocke & Termin-Abruf)
+Sobald im Kalender-Flow eine Nachricht fällig wird, übernimmt dieser letzte Block die Audio-Vorbereitung. Er konvertiert die Glocken-MP3 (`/tmp/alarm_ton.wav`) sowie den gesprochenen Erinnerungstext (`/tmp/alarm_text.wav`), schneidet mit `atrim` eventuelle MP3-Startgeräusche sauber ab und weckt den ESP32 über einen HTTP-Aufruf (`http://<ESP32-IP>/alarm`). Sobald am Wichtel-Briefkasten die Taste gedrückt wird, holt sich der ESP32 über `GET /alarm_ton` und `GET /alarm_text` die fertigen Audiodateien ab.
+
+*(Hinweis: Trage nach dem Import im Tab `Tomte - Briefkasten` im Baustein **`ESP32 Alarm senden`** einmalig die IP-Adresse deines ESP32 ein und klicke oben rechts auf **Übernehmen / Deploy**).*
