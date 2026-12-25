@@ -5,7 +5,7 @@
 Hinter einer kleinen Wichteltür wohnt **Tomte** auf Basis eines **ESP32-S3** und **ioBroker / Node-RED**. Drückt man auf das transparente Lagerfeuer, hört Tomte zu, merkt sich das Gespräch, sucht bei aktuellen Fragen im Internet nach, lernt Vorlieben und Erlebnisse des Kindes dauerhaft dazu und antwortet mit kindgerechter Stimme.
 
 <img src="media/PXL_20261219_065657787.jpg" width="560" alt="Testaufbau">
-<img src="media/Wichtelhaus" width="560" alt="3D-Modell">
+<img src="media/Wichtelhaus.png" width="560" alt="3D-Modell">
 
 ---
 
