@@ -9,8 +9,8 @@ Hinter einer kleinen Wichteltür wohnt **Tomte**. Wenn dein Kind das Lagerfeuer 
 
 ## 📸 Einblicke ins Wichtelhaus
 
-|<img src="media/PXL_20261219_065657787.jpg" width="560" alt="Testaufbau">|<img src="media/Wichtelhaus.png" width="560" alt="3D-Modell">|
-|<img src="media/watching.gif" width="560" alt="Testaufbau">|<img src="media/sleeping.gif" width="560" alt="3D-Modell">|
+|<img src="media/PXL_20261219_065657787.jpg" width="500" alt="Testaufbau">|<img src="media/Wichtelhaus.png" width="500" alt="3D-Modell">|
+|<img src="media/watching.gif" width="500" alt="Tomte guggt aus dem Fenster">|<img src="media/sleeping.gif" width="500" alt="Tomte schläft">|
 | :--- | ---: |
 
 ---
