@@ -1,8 +1,9 @@
 
 
-# 🎅 Tomte – Der sprechende KI-Weihnachtswichtel (ESP32-S3 & ioBroker)
+# 🎅 Tomte – Der sprechende KI-Weihnachtswichtel
 
-> **Ein echtes Stück Weihnachtszauber für das Kinderzimmer:** Hinter einer kleinen Wichteltür wohnt **Tomte**. Wenn dein Kind das Lagerfeuer berührt, wacht Tomte auf, blinzelt aus seinem kleinen Fenster, hört aufmerksam zu und antwortet mit echter Wichtelstimme – inklusive eigenem Gedächtnis, Briefkasten-Post und einer integrierten Kinderlieder-Musikbox!
+**Ein echtes Stück Weihnachtszauber für das Kinderzimmer:**
+Hinter einer kleinen Wichteltür wohnt **Tomte**. Wenn dein Kind das Lagerfeuer berührt, wacht Tomte auf, blinzelt aus seinem kleinen Fenster, hört aufmerksam zu und antwortet mit echter Wichtelstimme – inklusive eigenem Gedächtnis, Wichtel-Post und einer integrierten Kinderlieder-Musikbox!
 
 ---
 
@@ -13,18 +14,18 @@
 
 ---
 
-## ✨ Warum dieses Projekt so besonders ist
+## ✨ Besonderheiten des Projekts
 
-* 🗣️ **Echte Gespräche statt starrer Sprachbefehle:** Kinder sprechen ganz natürlich mit Tomte – über den Kindergarten, Wünsche, Geschichten oder aktuelle Fragen (inklusive automatischer Live-Websuche für Wetter, Datum oder Sportergebnisse).
+* 🗣️ **Echte Gespräche statt starrer Sprachbefehle:** Kinder sprechen ganz natürlich mit Tomte – über den Kindergarten, Wünsche, Geschichten oder aktuelle Fragen (inklusive Live-Websuche für z.B. Wetter, Datum oder Sportergebnisse).
 * 🧠 **Tomte merkt sich, was wichtig ist:** Über ein zweistufiges Gedächtnis in ioBroker erinnert sich Tomte an die letzten Gespräche *und* merkt sich langfristig Fakten über dein Kind (Lieblingsfarben, Freunde, Haustiere oder Hobbys).
-* 🎶 **Integrierte Wichtel-Musikbox („Wichtel-Plattenladen“):** Wünscht sich dein Kind ein Kinderlied, legt Tomte es direkt aus seiner Sammlung auf. Kennt er das Lied noch nicht, flitzt er kurz in den „Wichtel-Plattenladen“, lädt es im Hintergrund herunter und meldet sich per Glöckchen zurück. Ein kurzer Tastendruck genügt, um das Lied jederzeit wieder zu stoppen.
-* ✉️ **Magischer Wichtel-Briefkasten & Eltern-Steuerung:** Eltern können über ioBroker jederzeit eine geheime Nachricht an Tomte schicken (z. B. Lob, kleine Aufgaben oder eine Erinnerung ans Aufräumen). Sobald Post da ist, läutet ein Glöckchen und die Briefkasten-LEDs leuchten – abgeholt wird die Nachricht per Knopfdruck am Briefkasten.
+* 🎶 **Integrierte Wichtel-Musikbox („Wichtel-Plattenladen“):** Wünscht sich dein Kind ein Kinderlied, legt Tomte es direkt aus seiner Sammlung auf. Kennt er das Lied noch nicht, flitzt er kurz in den „Wichtel-Plattenladen“, lädt es im Hintergrund herunter und meldet sich per Glöckchen mit der "Single" zurück. Ein kurzer Tastendruck genügt, um das Lied jederzeit wieder zu stoppen.
+* ✉️ **Magischer Wichtel-Briefkasten & Eltern-Steuerung:** Eltern können über ioBroker jederzeit eine geheime Nachricht an Tomte schicken (z. B. Lob, kleine Aufgaben oder eine Erinnerung ans Aufräumen). Sobald Post da ist, läutet ein Glöckchen und die Briefkasten-LEDs leuchten – abgeholt wird die Nachricht per Knopfdruck am Briefkasten. Dies geht wahlweise über einen Browser, Tablet oder ein Handy.
 * 🌙 **Automatische Schlafenszeit & Schlafmodus:** Ab 19:30 Uhr wird Tomte selbst müde, erinnert freundlich ans Zähneputzen und verabschiedet sich liebevoll – danach schläft er mit sanften „zZz“-Wölkchen auf dem Display ein.
-* 🔒 **100 % unter deiner Kontrolle:** Kein Cloud-Abo, keine fremde App – die gesamte Logik läuft lokal auf deinem eigenen Smart-Home-Server (ioBroker + Node-RED).
+* 🔒 **100 % unter deiner Kontrolle:** Kein Cloud-Abo, keine fremde App – die gesamte Logik läuft lokal auf deinem eigenen Smart-Home-Server (ioBroker mit Node-RED-Plugin, als Docker auf der NAS oder einem Raspberrypi).
 
 ---
 
-## 🛠️ Verwendete Hardware
+## 🛠️ Verwendete Hardware im Wichtelhaus
 
 * **Mikrocontroller:** ESP32-S3 N16R8 (16 MB Flash, 8 MB PSRAM)
 * **Mikrofon:** INMP441 (I2S MEMS-Mikrofon, omnidirektional)
@@ -39,11 +40,10 @@
 
 ## 📂 Projektstruktur
 
-* `Bilder/` – Fotos vom fertigen Wichtelhaus & Aufbau
-* `Hardware/` – Stückliste (BOM), Pin-Belegung & Verkabelungsplan ([Hardware/BOM_und_Verkabelung.md](Hardware/BOM_und_Verkabelung.md))
-* `Software/Arduino/AI_Wichtel_ESP32/` – Komplettes ESP32-S3 Firmware-Projekt (`.ino` + `config.h`)
-* `Software/Node-RED/` – Modulare Node-RED Flows und Einrichtung ([Software/Node-RED/README.md](Software/Node-RED/README.md))
-* `README.md` – Projektübersicht & Schnellstart
+* `media/` – Bilder für diese Dokumentation, Audio-Vorlagen für den Wichtel
+* `Hardware/` – Stückliste (BOM), Pin-Belegung & Verkabelungsplan und 3D-Druck-Daten
+* `Software/` – Komplettes ESP32-S3 Firmware-Projekt (`.ino` + `config.h`) und Projektdaten/Scripte für den IoBroker
+* `OPL/` – Ideensammlung, was noch kommen kann
 
 ---
 
