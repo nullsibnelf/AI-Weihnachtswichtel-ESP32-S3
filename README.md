@@ -2,7 +2,7 @@
 
 # 🎅 Tomte – Der sprechende KI-Weihnachtswichtel
 
-## ** 🎄Ein echtes Stück Weihnachtszauber für das Kinderzimmer:**
+## 🎄 **Ein echtes Stück Weihnachtszauber für das Kinderzimmer:**
 Hinter einer kleinen Wichteltür wohnt **Tomte**. Wenn dein Kind das Lagerfeuer berührt, wacht Tomte auf, blinzelt aus seinem kleinen Fenster, hört aufmerksam zu und antwortet mit echter Wichtelstimme – inklusive eigenem Gedächtnis, Wichtel-Post und einer integrierten Kinderlieder-Musikbox!
 
 ---
