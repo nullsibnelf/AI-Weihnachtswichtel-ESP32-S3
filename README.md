@@ -29,7 +29,7 @@ Hinter einer kleinen Wichteltür wohnt **Tomte**, ein KI-Sprachassistent in der 
 
 * 🌙 **Automatische Schlafenszeit & Schlafmodus:** Ab 19:30 Uhr wird Tomte selbst müde, erinnert freundlich ans Zähneputzen und verabschiedet sich liebevoll – danach schläft er mit sanften „zZz“-Wölkchen auf dem Display ein.
 
-* 🔒 **100 % unter deiner Kontrolle:** Kein Cloud-Abo, keine fremde App – die gesamte Logik läuft lokal auf deinem eigenen Smart-Home-Server (ioBroker mit Node-RED-Plugin, als Docker auf der NAS oder einem Raspberrypi).
+* 🔒 **100 % unter deiner Kontrolle:** Kein Cloud-Abo, keine fremde App – die gesamte Logik läuft lokal auf deinem eigenen Smart-Home-Server (ioBroker mit Node-RED-Plugin, als Docker auf der NAS oder einem Raspberrypi). Der Sprachassistent ist nur aktiv, solange die Sprech-Taste gedrückt wird - es gibt keine aufwach-Codewörter oder ein permanentes ausspähen des Kinderzimmers.
 
 ---
 
