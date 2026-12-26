@@ -17,7 +17,7 @@ Hinter einer kleinen Wichteltür wohnt **Tomte**, ein KI-Sprachassistent in der 
 
 ## ✨ Besonderheiten des Projekts
 
-* 🗣️ **Echte Gespräche statt starrer Sprachbefehle:** Kinder sprechen ganz natürlich mit Tomte – über den Kindergarten, Wünsche, Geschichten oder aktuelle Fragen (inklusive Live-Websuche für z.B. Wetter, Datum oder Sportergebnisse).
+* 🗣️ **Echte Gespräche statt starrer Sprachbefehle:** Kinder sprechen ganz natürlich mit Tomte – über den Kindergarten, Wünsche, Geschichten oder aktuelle Fragen (inklusive Live-Websuche für z.B. Wetter, Datum oder Sportergebnisse). Tomte kann auch mit vorher definierten Signalwörtern festgelegte Smarthome-Aktionen ausführen: Rollos steuern, Lichter einschalten u.v.m.
   
 * 🧠 **Tomte merkt sich, was wichtig ist:** Über ein zweistufiges Gedächtnis in ioBroker erinnert sich Tomte an die letzten Gespräche *und* merkt sich langfristig Fakten über dein Kind (Lieblingsfarben, Freunde, Haustiere oder Hobbys).
   
