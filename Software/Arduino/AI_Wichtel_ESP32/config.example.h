@@ -24,21 +24,26 @@ const CRGB FIRE_COLOR_HIGH = CRGB(255, 175, 0);  // Flammen-Farbe (warmes Gelb-O
 // ==========================================
 // 3. HARDWARE PIN-BELEGUNG (ESP32-S3 N16R8)
 // ==========================================
+// Mikrofon (INMP441)
 #define I2S_MIC_WS      4
 #define I2S_MIC_SCK     5
 #define I2S_MIC_SD      6
 
+// Verstärker (MAX98357A)
 #define I2S_SPK_LRC     7
 #define I2S_SPK_BCLK    15
 #define I2S_SPK_DIN     16
-#define I2S_SPK_SD      17
+#define I2S_SPK_SD      17   // Shutdown-Pin (SD) dauerhaft HIGH gegen Umschalt-Plopp
 
+// OLED Display (0,96" I2C)
 #define OLED_SDA        8
 #define OLED_SCL        9
 
+// NeoPixel LEDs (WS2812B)
 #define LED_DATA        10
 #define POST_LED_DATA   11
 
+// Taster (gegen GND)
 #define BOOT_BUTTON_PIN 0
 #define FIRE_BUTTON_PIN 12
 #define POST_BUTTON_PIN 13
