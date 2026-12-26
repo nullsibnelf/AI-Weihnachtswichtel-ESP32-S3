@@ -20,8 +20,8 @@ void writeWavHeader(uint8_t* header, int dataSize) {
 }
 
 void streamHttpAudio(HTTPClient& http, WiFiClient& client, bool withMouthAnimation) {
-  http.setTimeout(1500);
-  client.setTimeout(1500);
+  http.setTimeout(8000);
+  client.setTimeout(8000);
 
   i2sMic.end();
   delay(20);
@@ -34,27 +34,48 @@ void streamHttpAudio(HTTPClient& http, WiFiClient& client, bool withMouthAnimati
   int totalLenAudio = http.getSize();
   WiFiClient* stream = http.getStreamPtr();
   unsigned long startWait = millis();
-  while (stream->available() < 1024 && millis() - startWait < 1000) delay(5);
+  while (stream->available() < 512 && millis() - startWait < 4000) {
+    delay(5);
+    yield();
+  }
 
   uint8_t wavHeader[44];
   int headerRead = 0;
   unsigned long headerStart = millis();
-  while (headerRead < 44 && (millis() - headerStart < 1000)) {
+  while (headerRead < 44 && (millis() - headerStart < 2000)) {
     if (stream->available()) {
       headerRead += stream->readBytes(wavHeader + headerRead, 44 - headerRead);
     } else {
       delay(1);
+      yield();
     }
   }
 
   int bytesPlayed = 44;
   uint8_t buf[1024];
   unsigned long lastData = millis();
+  unsigned long lastLedUpdate = 0;
+  unsigned long pressStart = 0;
   float smoothLevel = 30.0;
   int fadeSamples = 0;
-  const int FADE_TOTAL = 240; // 10 ms Soft-Fade-In gegen Klick-Geräusche
+  const int FADE_TOTAL = 240;
 
-  while ((totalLenAudio < 0 || bytesPlayed < totalLenAudio) && (millis() - lastData < 1200)) {
+  while ((totalLenAudio < 0 || bytesPlayed < totalLenAudio) && (millis() - lastData < 4000)) {
+    if (isPostPressed() || isFirePressed()) {
+      if (pressStart == 0) pressStart = millis();
+      if (millis() - pressStart > 180) {
+        http.end();
+        while (isPostPressed() || isFirePressed()) {
+          delay(10);
+          yield();
+        }
+        delay(150);
+        break;
+      }
+    } else {
+      pressStart = 0;
+    }
+
     if (stream->available()) {
       size_t n = stream->readBytes(buf, sizeof(buf));
       if (n > 0) {
@@ -69,19 +90,23 @@ void streamHttpAudio(HTTPClient& http, WiFiClient& client, bool withMouthAnimati
         bytesPlayed += n;
         lastData = millis();
 
-        if (withMouthAnimation) {
-          float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 255.0);
-          smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
-          CRGB talkColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, (uint8_t)smoothLevel);
-          setTargetColor(talkColor);
+        if (millis() - lastLedUpdate > 70) {
+          lastLedUpdate = millis();
+          if (withMouthAnimation) {
+            float rawLevel = constrain(abs(samples[0]) / 60.0, 25.0, 255.0);
+            smoothLevel = (smoothLevel * 0.75) + (rawLevel * 0.25);
+            CRGB talkColor = blend(FIRE_COLOR_LOW, FIRE_COLOR_HIGH, (uint8_t)smoothLevel);
+            setTargetColor(talkColor);
+          }
+          updateSmoothLeds(45);
         }
-        updateSmoothLeds(45);
       }
     } else if (!http.connected()) {
       break;
     } else {
       delay(2);
     }
+    yield();
   }
 
   for (int i = 0; i < 4; i++) i2sSpk.write(silence, sizeof(silence));
